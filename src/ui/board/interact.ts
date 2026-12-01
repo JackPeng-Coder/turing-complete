@@ -279,6 +279,9 @@ export function attachBoardInput(  canvas: HTMLCanvasElement,
 
     if (hit?.kind === 'pin' && !hit.isInput) {
       pendingFrom = { inst: hit.inst, port: hit.port };
+      // 起线的这一刻就把手持预览收掉：拖动期间 `onPointerMove` 不再更新它，
+      // 留下的最后一帧会停在原地，看起来像一根线拖着一个半透明元件。
+      options.onHover?.(null);
       // 写进 store，好让画板画出跟着指针走的导线，并点亮它出发的那个引脚。
       store.set({
         dragging: { kind: 'wire', fromInst: hit.inst, fromPort: hit.port, to: null },
@@ -313,6 +316,8 @@ export function attachBoardInput(  canvas: HTMLCanvasElement,
         offsetX: world.x - inst.x,
         offsetY: world.y - inst.y,
       };
+      // 同上：移动已经放下的元件时，手里那件还没放下的元件预览也不该跟着。
+      options.onHover?.(null);
       store.set({
         selected: [hit.id],
         dragging: { kind: 'instance', ids: [hit.id], offsetX: moving.offsetX, offsetY: moving.offsetY },

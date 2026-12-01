@@ -272,3 +272,41 @@ describe('the selection band', () => {
     }
   });
 });
+
+describe('carried-part ghost', () => {
+  it('is cleared when a wire drag starts', () => {
+    // The palette keeps its part armed while a wire is drawn -- that is how a
+    // player places several copies. The preview must not stay frozen under the
+    // pointer for the whole drag: it reads as a ghost riding the wire.
+    const { store, stack } = board();
+    const canvas = document.createElement('canvas');
+    canvas.setPointerCapture = () => {};
+    const hovered: Array<Point | null> = [];
+    const detach = attachBoardInput(canvas, store, stack, {
+      onChange: () => {},
+      onHover: (at) => hovered.push(at),
+    });
+    const send = (type: string, at: Point): void => {
+      canvas.dispatchEvent(
+        new PointerEvent(type, {
+          clientX: at.x,
+          clientY: at.y,
+          button: 0,
+          pointerId: 1,
+          bubbles: true,
+        }),
+      );
+    };
+    try {
+      store.set({ armed: 'const_on' });
+      send('pointermove', { x: 90, y: 40 });
+      expect(hovered.at(-1)).not.toBeNull();
+      // The source's output pin is at (72, 36).
+      send('pointerdown', { x: 72, y: 36 });
+      expect(store.get().dragging).toMatchObject({ kind: 'wire' });
+      expect(hovered.at(-1)).toBeNull();
+    } finally {
+      detach();
+    }
+  });
+});
