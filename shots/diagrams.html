@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; padding: 0; background: #f7f9fc; }
+  .figure { width: 1600px; height: 900px; background: #f7f9fc; color: #10243a;
+            font-family: "Microsoft YaHei", "Noto Sans SC", "Segoe UI", sans-serif; }
+  svg { display: block; width: 1600px; height: 900px; }
+  .kicker { font-size: 18px; letter-spacing: 2px; fill: #007a99; font-weight: 700; }
+  .title { font-size: 34px; font-weight: 700; fill: #10243a; }
+  .sub { font-size: 17px; fill: #51657a; }
+  .box { fill: #ffffff; stroke: #17334a; stroke-width: 2; }
+  .box-accent { fill: #eaf4fb; stroke: #007a99; stroke-width: 2.5; }
+  .box-warm { fill: #fff3f6; stroke: #c2185b; stroke-width: 2.5; }
+  .box-title { font-size: 22px; font-weight: 700; fill: #10243a; }
+  .box-body { font-size: 16px; fill: #51657a; }
+  .label { font-size: 15px; fill: #51657a; }
+  .small { font-size: 14px; fill: #6b7f93; }
+  .arrow { stroke: #17334a; stroke-width: 2.4; fill: none; marker-end: url(#arrow); }
+  .arrow-dash { stroke: #c2185b; stroke-width: 2.2; fill: none; stroke-dasharray: 7 6; marker-end: url(#arrow-warm); }
+  .arrow-cyan { stroke: #007a99; stroke-width: 2.4; fill: none; marker-end: url(#arrow-cyan); }
+  .note { fill: #eef5f8; stroke: #b9d6e2; stroke-width: 1.5; }
+  .note-text { font-size: 15px; fill: #36566b; }
+</style>
+</head>
+<body>
+<section class="figure" id="flow">
+<svg viewBox="0 0 1600 900" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#17334a"/>
+    </marker>
+    <marker id="arrow-warm" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#c2185b"/>
+    </marker>
+    <marker id="arrow-cyan" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#007a99"/>
+    </marker>
+  </defs>
+
+  <text x="60" y="60" class="kicker">SIMULATION PIPELINE / 仿真结算</text>
+  <text x="60" y="108" class="title">一次判定，从关卡规格走到星级</text>
+  <text x="60" y="140" class="sub">每个用例独立驱动；组合逻辑按拓扑结算，时序元件在时钟沿更新。</text>
+
+  <!-- row 1 -->
+  <rect class="box box-accent" x="60" y="200" width="330" height="125" rx="12"/>
+  <text x="225" y="240" text-anchor="middle" class="box-title">关卡规格</text>
+  <text x="225" y="268" text-anchor="middle" class="box-body">引脚布局 · 测试用例</text>
+  <text x="225" y="294" text-anchor="middle" class="box-body">判定条件 · 三星成本目标</text>
+
+  <rect class="box" x="450" y="200" width="330" height="125" rx="12"/>
+  <text x="615" y="240" text-anchor="middle" class="box-title">validateGraph</text>
+  <text x="615" y="268" text-anchor="middle" class="box-body">未接线 · 多重驱动</text>
+  <text x="615" y="294" text-anchor="middle" class="box-body">反馈环 · 位宽冲突</text>
+
+  <rect class="box" x="840" y="200" width="330" height="125" rx="12"/>
+  <text x="1005" y="240" text-anchor="middle" class="box-title">compile</text>
+  <text x="1005" y="268" text-anchor="middle" class="box-body">展开宽位与自定义元件</text>
+  <text x="1005" y="294" text-anchor="middle" class="box-body">生成节点表与槽位表</text>
+
+  <rect class="box box-warm" x="1230" y="200" width="310" height="125" rx="12"/>
+  <text x="1385" y="240" text-anchor="middle" class="box-title">Simulation</text>
+  <text x="1385" y="268" text-anchor="middle" class="box-body">拓扑结算 + 时钟沿</text>
+  <text x="1385" y="294" text-anchor="middle" class="box-body">记录门数 / 延迟 / 节拍</text>
+
+  <!-- arrows row 1 -->
+  <path class="arrow" d="M390 262 H448"/>
+  <path class="arrow" d="M780 262 H838"/>
+  <path class="arrow" d="M1170 262 H1228"/>
+
+  <!-- down from simulation to drive -->
+  <path class="arrow-warm" d="M1385 325 V480"/>
+
+  <!-- row 2 (right to left) -->
+  <rect class="box" x="1230" y="500" width="310" height="125" rx="12"/>
+  <text x="1385" y="540" text-anchor="middle" class="box-title">驱动输入向量</text>
+  <text x="1385" y="568" text-anchor="middle" class="box-body">按用例写入引脚</text>
+  <text x="1385" y="594" text-anchor="middle" class="box-body">必要时复位电路</text>
+
+  <rect class="box" x="840" y="500" width="330" height="125" rx="12"/>
+  <text x="1005" y="540" text-anchor="middle" class="box-title">读取输出</text>
+  <text x="1005" y="568" text-anchor="middle" class="box-body">采样每个输出引脚</text>
+  <text x="1005" y="594" text-anchor="middle" class="box-body">按位宽还原为整数</text>
+
+  <rect class="box" x="450" y="500" width="330" height="125" rx="12"/>
+  <text x="615" y="540" text-anchor="middle" class="box-title">compare</text>
+  <text x="615" y="568" text-anchor="middle" class="box-body">期望值 vs 实际值</text>
+  <text x="615" y="594" text-anchor="middle" class="box-body">逐用例、逐引脚比对</text>
+
+  <rect class="box box-accent" x="60" y="500" width="330" height="125" rx="12"/>
+  <text x="225" y="540" text-anchor="middle" class="box-title">判定结果</text>
+  <text x="225" y="568" text-anchor="middle" class="box-body">通过 / 失败 · 失败用例</text>
+  <text x="225" y="594" text-anchor="middle" class="box-body">门数 · 延迟 · 节拍 · 星级</text>
+
+  <!-- arrows row 2 right to left -->
+  <path class="arrow" d="M1228 562 H1172"/>
+  <path class="arrow" d="M838 562 H782"/>
+  <path class="arrow" d="M448 562 H392"/>
+
+  <!-- loop note -->
+  <path class="arrow-dash" d="M225 500 C225 440 300 420 360 420 H1300 C1350 420 1385 450 1385 500" opacity="0.85"/>
+  <text x="540" y="408" text-anchor="middle" class="small" fill="#c2185b">每个用例重复：驱动 → 结算 → 读取 → 比对</text>
+
+  <!-- side note -->
+  <rect class="note" x="60" y="700" width="1480" height="120" rx="12"/>
+  <text x="90" y="740" class="note-text">口径：成本按 NAND 等价门累计；延迟取任一输入到任一输出的最长路径；节拍取本关全部用例的最大值。</text>
+  <text x="90" y="772" class="note-text">程序映像类关卡（密码锁、迷宫）由判定器在内部生成隐藏用例，并按时钟节拍逐拍驱动玩家搭建的 CPU。</text>
+  <text x="90" y="804" class="note-text">未通过时只返回失败用例、期望值与实际值；电路结构问题与用例失败分开报告。</text>
+</svg>
+</section>
+
+<section class="figure" id="datapath">
+<svg viewBox="0 0 1600 900" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="arrow2" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#17334a"/>
+    </marker>
+    <marker id="arrow2-warm" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#c2185b"/>
+    </marker>
+    <marker id="arrow2-cyan" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#007a99"/>
+    </marker>
+  </defs>
+
+  <text x="60" y="60" class="kicker">AXIS / 8-BIT CPU</text>
+  <text x="60" y="108" class="title">8 位 CPU 数据通路</text>
+  <text x="60" y="140" class="sub">程序存储器 → 指令译码器 → 寄存器堆 / ALU；PC 负责取指，REG0 提供跳转目标，REG3 提供条件。</text>
+
+  <!-- PC -->
+  <rect class="box box-accent" x="60" y="380" width="190" height="120" rx="12"/>
+  <text x="155" y="425" text-anchor="middle" class="box-title">PC</text>
+  <text x="155" y="455" text-anchor="middle" class="box-body">程序计数器</text>
+  <text x="155" y="481" text-anchor="middle" class="small">8 位 · 每拍 +1</text>
+
+  <!-- RAM -->
+  <rect class="box" x="320" y="360" width="250" height="160" rx="12"/>
+  <text x="445" y="405" text-anchor="middle" class="box-title">RAM</text>
+  <text x="445" y="435" text-anchor="middle" class="box-body">程序存储器</text>
+  <text x="445" y="461" text-anchor="middle" class="small">256 × 8 位</text>
+  <text x="445" y="487" text-anchor="middle" class="small">按 PC 取指</text>
+
+  <!-- Decoder -->
+  <rect class="box" x="640" y="360" width="270" height="160" rx="12"/>
+  <text x="775" y="405" text-anchor="middle" class="box-title">指令译码器</text>
+  <text x="775" y="435" text-anchor="middle" class="box-body">mode · op · src · dst · cond</text>
+  <text x="775" y="461" text-anchor="middle" class="small">2 位模式 + 低 6 位参数</text>
+  <text x="775" y="487" text-anchor="middle" class="small">产生寄存器读写与 ALU 控制</text>
+
+  <!-- Register file -->
+  <rect class="box box-warm" x="990" y="180" width="330" height="180" rx="12"/>
+  <text x="1155" y="225" text-anchor="middle" class="box-title">寄存器堆</text>
+  <text x="1155" y="255" text-anchor="middle" class="box-body">REG0 – REG5 · 8 位</text>
+  <text x="1155" y="281" text-anchor="middle" class="small">两个读端口 + 一个写端口</text>
+  <text x="1155" y="307" text-anchor="middle" class="small">REG0 兼作跳转目标；REG3 兼作条件</text>
+
+  <!-- ALU -->
+  <rect class="box box-warm" x="990" y="500" width="330" height="160" rx="12"/>
+  <text x="1155" y="545" text-anchor="middle" class="box-title">ALU</text>
+  <text x="1155" y="575" text-anchor="middle" class="box-body">add · sub · and · or · nand · nor</text>
+  <text x="1155" y="601" text-anchor="middle" class="small">输入 REG1 / REG2</text>
+  <text x="1155" y="627" text-anchor="middle" class="small">输出写回 REG3</text>
+
+  <!-- IO -->
+  <rect class="box" x="1370" y="340" width="170" height="90" rx="12"/>
+  <text x="1455" y="375" text-anchor="middle" class="box-title">inp</text>
+  <text x="1455" y="403" text-anchor="middle" class="small">输入端口</text>
+  <rect class="box" x="1370" y="470" width="170" height="90" rx="12"/>
+  <text x="1455" y="505" text-anchor="middle" class="box-title">out</text>
+  <text x="1455" y="533" text-anchor="middle" class="small">输出端口</text>
+
+  <!-- clock -->
+  <rect class="note" x="60" y="700" width="450" height="110" rx="12"/>
+  <text x="90" y="738" class="note-text" font-weight="700">时钟与复位</text>
+  <text x="90" y="768" class="note-text">每个时钟沿：PC → RAM → 译码 → 寄存器/ALU 写回</text>
+  <text x="90" y="794" class="note-text">复位清空 PC、寄存器与 RAM 状态</text>
+
+  <!-- arrows: PC -> RAM -->
+  <path d="M250 440 H318" stroke="#17334a" stroke-width="2.6" fill="none" marker-end="url(#arrow2)"/>
+  <text x="284" y="426" text-anchor="middle" class="small">地址</text>
+
+  <!-- RAM -> decoder -->
+  <path d="M570 440 H638" stroke="#17334a" stroke-width="2.6" fill="none" marker-end="url(#arrow2)"/>
+  <text x="604" y="426" text-anchor="middle" class="small">8 位指令</text>
+
+  <!-- decoder -> reg file -->
+  <path d="M910 420 C950 420 950 270 988 270" stroke="#007a99" stroke-width="2.6" fill="none" marker-end="url(#arrow2-cyan)"/>
+  <text x="948" y="336" text-anchor="middle" class="small" fill="#007a99">读/写地址</text>
+
+  <!-- decoder -> ALU -->
+  <path d="M910 470 C950 470 950 580 988 580" stroke="#007a99" stroke-width="2.6" fill="none" marker-end="url(#arrow2-cyan)"/>
+  <text x="948" y="535" text-anchor="middle" class="small" fill="#007a99">ALU 控制</text>
+
+  <!-- reg file -> ALU -->
+  <path d="M1155 360 V498" stroke="#c2185b" stroke-width="2.8" fill="none" marker-end="url(#arrow2-warm)"/>
+  <text x="1168" y="420" class="small" fill="#c2185b">REG1 / REG2</text>
+
+  <!-- ALU -> reg file -->
+  <path d="M1290 500 C1360 500 1360 300 1322 300" stroke="#c2185b" stroke-width="2.8" fill="none" marker-end="url(#arrow2-warm)"/>
+  <text x="1280" y="450" text-anchor="middle" class="small" fill="#c2185b">写回 REG3</text>
+
+  <!-- reg file -> PC jump target -->
+  <path d="M990 300 C900 300 700 300 250 300 V378" stroke="#c2185b" stroke-width="2.4" fill="none" stroke-dasharray="7 5" marker-end="url(#arrow2-warm)"/>
+  <text x="620" y="288" text-anchor="middle" class="small" fill="#c2185b">跳转目标：REG0</text>
+
+  <!-- inp -> reg file -->
+  <path d="M1370 385 C1330 385 1330 330 1322 330" stroke="#007a99" stroke-width="2.4" fill="none" marker-end="url(#arrow2-cyan)"/>
+
+  <!-- reg file -> out -->
+  <path d="M1322 360 C1350 360 1360 515 1368 515" stroke="#007a99" stroke-width="2.4" fill="none" marker-end="url(#arrow2-cyan)"/>
+
+  <!-- clock arrows -->
+  <path d="M510 700 V560" stroke="#17334a" stroke-width="2" fill="none" stroke-dasharray="5 5" marker-end="url(#arrow2)"/>
+  <text x="522" y="650" class="small">时钟</text>
+  <path d="M285 700 V505" stroke="#17334a" stroke-width="2" fill="none" stroke-dasharray="5 5" marker-end="url(#arrow2)"/>
+  <text x="297" y="650" class="small">时钟</text>
+
+  <!-- note -->
+  <rect class="note" x="600" y="700" width="940" height="110" rx="12"/>
+  <text x="630" y="738" class="note-text" font-weight="700">总线与位宽</text>
+  <text x="630" y="768" class="note-text">数据与地址均为 8 位；宽位元件在编译时展开为 8 条子信号，画板上以蓝色粗线表示。</text>
+  <text x="630" y="794" class="note-text">跳转：j 无条件，jz 在 REG3 = 0 时跳转，jnz 在 REG3 ≠ 0 时跳转；目标地址取自 REG0。</text>
+</svg>
+</section>
+</body>
+</html>
