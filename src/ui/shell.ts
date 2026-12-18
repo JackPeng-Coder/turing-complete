@@ -18,6 +18,11 @@ export interface ShellOptions {
   onShowBrief?(): void;
   /** 退出开发者模式。不提供时整个 DEV 指示灯都不出现。 */
   onExitDev?(): void;
+  /**
+   * 非画板屏幕（例如开发板实验室）的标题覆盖。
+   * 返回 null 时照常显示当前关卡或沙盒的地址与名字。
+   */
+  titleOverride?(): { readonly index: string; readonly name: string } | null;
 }
 
 /**
@@ -98,6 +103,13 @@ export function mountShell(
   const render = (): void => {
     const { level, dev: devOn } = store.get();
     dev.hidden = !devOn;
+    const override = options.titleOverride?.() ?? null;
+    if (override !== null) {
+      index.textContent = override.index;
+      name.textContent = override.name;
+      if (!hint.hidden) hint.textContent = store.get().level.hint.zh;
+      return;
+    }
     // 沙盒没有地址。它不是一个章节，也没有序号，所以它规格里占位的 `0-0`
     // 会是玩家读地址的格子里一个毫无意义的地址。那里改放「沙盒」两个字，
     // 沿用同样的方框样式；它旁边的名字仍然在每屏名字所在的位置。

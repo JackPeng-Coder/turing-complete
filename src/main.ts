@@ -3,6 +3,7 @@ import { createRegistry } from './core/registry';
 import { BASE_DEFS } from './core/defs/index';
 import { emptyGraph, cloneGraph, validateGraph, type Graph } from './core/graph';
 import { getLevel, LEVELS, LEVEL_ORDER } from './levels/index';
+import { exampleById, type ExampleId } from './levels/examples';
 import { graphFromBoard } from './levels/board';
 import { createStore, type AppState, type Store } from './app/store';
 import { CommandStack } from './app/commands';
@@ -40,6 +41,7 @@ import { createProgramRun, type ProgramRun } from './levels/run';
 import { mountIde } from './ui/ide';
 import { mountDebug } from './ui/debug';
 import { mountFlashPanel, type FlashPanel } from './ui/flashPanel';
+import { mountBoardLab, type BoardLabPanel } from './ui/boardLab';
 import type { LevelSpec } from './levels/spec';
 /**
  * 组合根：把状态、界面、智能体与持久化装配成一个应用。
@@ -263,7 +265,10 @@ if (app) {
   const mapScreen = document.createElement('div');
   mapScreen.className = 'screen screen-map';
   mapScreen.hidden = true;
-  screens.append(boardScreen, mapScreen);
+  const labScreen = document.createElement('div');
+  labScreen.className = 'screen screen-lab';
+  labScreen.hidden = true;
+  screens.append(boardScreen, mapScreen, labScreen);
   editor.append(screens);
 
   // 编辑区的操作条：画板自己的控件参与布局、排在画布上方，因此永远不会盖住导线。
@@ -353,6 +358,12 @@ if (app) {
    * 一个可变的句柄就是衔接点（与 onLayoutResize 留给画板的是同一种做法）。
    */
   let flashPanel: FlashPanel | null = null;
+  /** 挂载之后的开发板实验室；`showScreen` 负责把它的可见性同步给键盘监听。 */
+  let boardLab: BoardLabPanel | null = null;
+  /** shell 在挂载之后才存在；切换屏幕时调用它刷新标题覆盖。 */
+  let renderShell: () => void = () => {};
+  /** 当前屏幕，供 shell 决定是否把标题换成「开发板实验室」。 */
+  let currentScreen: 'board' | 'map' | 'lab' = 'board';
 
   /** 活动栏图标既指示当前显示哪个视图，也指示对应的停靠区是否展开。 */
   const syncRail = (): void => {
@@ -879,9 +890,14 @@ if (app) {
     });
   };
 
-  const showScreen = (which: 'board' | 'map'): void => {
+  const showScreen = (which: 'board' | 'map' | 'lab'): void => {
+    currentScreen = which;
+    workspace.classList.toggle('lab-open', which === 'lab');
     boardScreen.hidden = which !== 'board';
     mapScreen.hidden = which !== 'map';
+    labScreen.hidden = which !== 'lab';
+    boardLab?.setVisible(which === 'lab');
+    renderShell();
     // 隐藏的画布没有可绘制的盒子；切回来时重绘，并为当前打开的关卡重建读数区。
     // 停止时钟不在这里做：离开画板去看地图是唯一必须停表的切换，
     // 它在发生的地方明确写了（onOpenMap）。
@@ -1487,9 +1503,29 @@ if (app) {
     fitView();
   };
 
-  const mapRender = mountMap(mapScreen, store, openLevel);
+  /** 地图上的「示例电路」：打开沙盒，再把内置示例电路作为导入文件装进去。 */
+  const openExample = (id: ExampleId): void => {
+    const example = exampleById(id);
+    if (example === null) return;
+    openLevel(SANDBOX_ID);
+    applyImportedFile(serializeCircuit(example.build(), []));
+    store.set({
+      status: {
+        zh: `已载入示例：${example.name.zh}`,
+        en: `Example loaded: ${example.name.en}`,
+      },
+    });
+  };
 
-  mountShell(app, store, {
+  const openLab = (): void => {
+    showScreen('lab');
+    boardLab?.render();
+  };
+  const mapRender = mountMap(mapScreen, store, openLevel, openLab, openExample);
+
+  const shell = mountShell(app, store, {
+    titleOverride: () =>
+      currentScreen === 'lab' ? { index: '实验', name: '开发板实验室' } : null,
     onOpenMap: () => {
       // 离开画板就停掉它的时钟。画板屏幕只是被隐藏而不是卸载，
       // 否则两个定时器都会继续给一张没人看得见的电路打节拍：
@@ -1518,6 +1554,7 @@ if (app) {
       globalThis.history.replaceState(null, '', url);
     },
   });
+  renderShell = shell.render;
   mountStatus(app, store);
   // 现在所有面板都各归其位：元件托盘与元件库在主侧边栏，
   // 测试用例与工作台在底部面板，智能体在次侧边栏。
@@ -1526,6 +1563,7 @@ if (app) {
   // Arduino 面板是沙盒工具；它的标签页在其他关卡由 mountBench 隐藏。
   // 它从 store（而不是本闭包里的副本）读电路与关卡，“同步输入”时才惰性读取 vector。
   flashPanel = mountFlashPanel(viewBoard, store);
+  boardLab = mountBoardLab(labScreen);
   const truth = mountTruthTable(viewCases, store, {
     live: levelOutputs,
     active: () => activeCase,
