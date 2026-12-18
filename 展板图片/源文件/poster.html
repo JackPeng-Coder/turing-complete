@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>逻辑工坊 · 展板 1200×1200</title>
+<link rel="stylesheet" href="poster.css">
+</head>
+<body>
+<main class="board">
+  <!-- ============================================================ LEFT -->
+  <aside class="col col-left">
+    <section>
+      <div class="sec-head">
+        <span class="sec-num">01</span>
+        <span class="sec-title">项目背景</span>
+        <span class="sec-en">BACKGROUND</span>
+        <span class="sec-rule"></span>
+      </div>
+      <div class="bg-cards">
+        <article class="card bg-card">
+          <div class="bg-card-head">
+            <span class="tag tag-orange">痛点</span>
+            <span class="bg-card-title">课堂只剩一张框图</span>
+          </div>
+          <p>计算机组成原理课堂上，指令如何变成电路动作常常只剩一张框图：学生能背出“取指—译码—执行”，却难说清一个时钟沿上哪根线变成了 1，哪个寄存器记住了它。</p>
+        </article>
+        <article class="card bg-card">
+          <div class="bg-card-head">
+            <span class="tag tag-blue">契机</span>
+            <span class="bg-card-title">游戏化验证了“边玩边学”</span>
+          </div>
+          <p>专业仿真器功能强大却面向实验室；游戏化产品虽然验证了“边玩边学”的路径，却大多闭源，难以按课堂裁剪、离线部署。</p>
+        </article>
+        <article class="card bg-card">
+          <div class="bg-card-head">
+            <span class="tag tag-green">目标</span>
+            <span class="bg-card-title">从零做一套自己的答案</span>
+          </div>
+          <p>从一枚与非门开始，逐关搭出逻辑门、加法器、寄存器、存储器、ALU、指令译码器与程序计数器，最后用自己搭出的 8 位 CPU 运行机器码与汇编程序。</p>
+        </article>
+      </div>
+    </section>
+
+    <section>
+      <div class="card path-card">
+        <div class="path-head">
+          <div class="path-title">闯关链 · 从门到 CPU<span>LEARNING PATH</span></div>
+          <div class="path-count">4 章 · 56 关</div>
+        </div>
+        <div class="path-flow">
+          <div class="path-node">与非门<small>第 1 章</small></div>
+          <div class="path-arrow">›</div>
+          <div class="path-node">加法器<small>第 2 章</small></div>
+          <div class="path-arrow">›</div>
+          <div class="path-node">寄存器<small>RAM / 译码</small></div>
+          <div class="path-arrow">›</div>
+          <div class="path-node">ALU<small>第 3 章</small></div>
+          <div class="path-arrow">›</div>
+          <div class="path-node">8 位 CPU<small>图灵完备</small></div>
+        </div>
+        <div class="path-cap">第 4 章（实验性章节）用机器码与汇编在 CPU 上编程，以密码锁与迷宫两个闭环谜题检验程序。</div>
+      </div>
+    </section>
+
+    <section>
+      <div class="sec-head">
+        <span class="sec-num">02</span>
+        <span class="sec-title">功能创新</span>
+        <span class="sec-en">FEATURES</span>
+        <span class="sec-rule"></span>
+      </div>
+      <div class="mini-shot">
+        <img src="assets/tests.png" alt="用例矩阵">
+      </div>
+      <div class="mini-cap">用例矩阵：全部用例通过 · 4 个；测试逐条播放，不靠肉眼判分。</div>
+      <div class="feature-list" style="margin-top:8px;">
+        <div class="feat">
+          <div class="feat-icon i-green">闯</div>
+          <div class="feat-body">
+            <div class="feat-title">一条走到“图灵完备”的闯关链</div>
+            <div class="feat-desc">4 章 56 关（13 / 26 / 10 / 7），从与非门一路搭到能执行程序的 8 位 CPU。</div>
+          </div>
+        </div>
+        <div class="feat">
+          <div class="feat-icon i-blue">线</div>
+          <div class="feat-body">
+            <div class="feat-title">把电路状态画在导线上</div>
+            <div class="feat-desc">自动布线绕过元件与已有导线；绿 = 1、红 = 0、蓝 = 多位，引脚与导线实时报值。</div>
+          </div>
+        </div>
+        <div class="feat">
+          <div class="feat-icon i-orange">判</div>
+          <div class="feat-body">
+            <div class="feat-title">判定靠用例，不靠眼睛</div>
+            <div class="feat-desc">按下“测试”逐条播放用例、矩阵逐列点亮；门数 / 延迟 / 时钟成本实时计量，三星目标只衡量代价。</div>
+          </div>
+        </div>
+        <div class="feat">
+          <div class="feat-icon i-magenta">盒</div>
+          <div class="feat-body">
+            <div class="feat-title">沙盒、自制元件与电路文件</div>
+            <div class="feat-desc">全部元件开放、随画随存、可导出 .json；Ctrl+拖动框选可封装为元件，成本按展开后的网络计。</div>
+          </div>
+        </div>
+        <div class="feat">
+          <div class="feat-icon i-teal">板</div>
+          <div class="feat-body">
+            <div class="feat-title">Arduino 实物闭环</div>
+            <div class="feat-desc">表驱动的 Arduino 草图支持 Uno / Nano / Mega；D0–D13 / A0–A5 可绑定，烧录后脱机运行。</div>
+          </div>
+        </div>
+        <div class="feat">
+          <div class="feat-icon i-violet">智</div>
+          <div class="feat-body">
+            <div class="feat-title">守规矩的中文智能体</div>
+            <div class="feat-desc">一次调用一个操作、画板上可见；工具白名单 + 同一撤销栈，不打开或通过关卡、不写进度。</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="sec-head">
+        <span class="sec-num">03</span>
+        <span class="sec-title">架构分层</span>
+        <span class="sec-en">ARCHITECTURE</span>
+        <span class="sec-rule"></span>
+      </div>
+      <div class="arch-list">
+        <div class="arch-item">
+          <div class="arch-num arch-1">01</div>
+          <div>
+            <div class="arch-title">单向依赖 · 七层分工</div>
+            <div class="arch-desc"><span class="mono">core → asm → levels → flash</span>；app / persist / agent / ui 只向下读取，向上导入会让测试失败。</div>
+          </div>
+        </div>
+        <div class="arch-item">
+          <div class="arch-num arch-2">02</div>
+          <div>
+            <div class="arch-title">手写内核与汇编器</div>
+            <div class="arch-desc">图、网表、结算、时钟、机器码与汇编共用同一张指令表；关卡、检查、判定与三星目标集中管理。</div>
+          </div>
+        </div>
+        <div class="arch-item">
+          <div class="arch-num arch-3">03</div>
+          <div>
+            <div class="arch-title">表驱动固件导出</div>
+            <div class="arch-desc">不是每个门一条语句，几百个门的电路才能放进 Uno 的 32 KB Flash；代价是结算速度，宽位元件会被明确拒绝。</div>
+          </div>
+        </div>
+        <div class="arch-item">
+          <div class="arch-num arch-4">04</div>
+          <div>
+            <div class="arch-title">工程克制 · 三道门禁</div>
+            <div class="arch-desc">运行时零依赖；颜色、间距与几何单一来源；提交前必须通过 <span class="mono">pnpm build</span>、<span class="mono">pnpm test</span>、<span class="mono">pnpm smoke</span>。</div>
+          </div>
+        </div>
+      </div>
+      <div class="tools-strip">
+        <span class="tools-label">工具链</span>
+        <span>TypeScript</span><span>Vite</span><span>Vitest</span><span>Playwright</span><span>arduino-cli</span>
+      </div>
+    </section>
+  </aside>
+
+  <!-- ============================================================ CENTER -->
+  <section class="col col-center">
+    <header class="hero">
+      <div class="hero-top">
+        <div class="hero-logo"><img src="assets/logo.svg" alt="逻辑工坊标志"></div>
+        <div class="hero-meta">
+          <div class="hero-pill">以门筑芯 · 以玩促学</div>
+          <div class="hero-kicker">逻辑工坊 <span>·</span> 计算机原理教育游戏</div>
+          <div class="hero-en">FROM NAND TO CPU · COMPUTER ARCHITECTURE EDUCATION GAME</div>
+        </div>
+      </div>
+      <h1 class="hero-title">逻辑工坊</h1>
+      <div class="hero-subline">
+        <b>从与非门到 CPU</b>
+        <span>从一枚与非门出发，<i>亲手搭出一台会跑程序的 8 位 CPU</i></span>
+      </div>
+    </header>
+
+    <section class="card overview">
+      <h2>项目简介 <em>OVERVIEW</em></h2>
+      <p><b>《逻辑工坊》</b>是一套从零手写的计算机原理教育游戏。从一枚与非门出发，逐关搭出逻辑门、半加器 / 全加器、8 位加法器、寄存器、RAM、ALU、指令译码器与程序计数器，最后在自己搭出的 8 位 CPU 上运行机器码与汇编程序。仿真、判定、自动布线、汇编器与界面全部手写，<b>运行时零依赖、全中文，可在校园机房离线运行</b>。</p>
+      <div class="chips">
+        <span class="chip">4 章 · 56 关</span>
+        <span class="chip blue">零运行时依赖</span>
+        <span class="chip orange">全中文 · 可离线</span>
+        <span class="chip magenta">手写 Canvas</span>
+        <span class="chip violet">Arduino 实物闭环</span>
+      </div>
+    </section>
+
+    <section class="stats">
+      <div class="stat">
+        <div class="stat-num">56<small>关</small></div>
+        <div class="stat-label">4 章闯关链</div>
+        <div class="stat-sub">13 / 26 / 10 / 7 关</div>
+      </div>
+      <div class="stat">
+        <div class="stat-num">1810<small>项</small></div>
+        <div class="stat-label">自动化测试通过</div>
+        <div class="stat-sub">75 个测试文件 · 4 项环境跳过</div>
+      </div>
+      <div class="stat">
+        <div class="stat-num">0<small>依赖</small></div>
+        <div class="stat-label">运行时零依赖</div>
+        <div class="stat-sub">内核 · 判定 · 渲染 · 汇编手写</div>
+      </div>
+      <div class="stat">
+        <div class="stat-num">8<small>位</small></div>
+        <div class="stat-label">自建 CPU 可编程</div>
+        <div class="stat-sub">机器码 + 汇编 + 条件跳转</div>
+      </div>
+    </section>
+
+    <div class="mid-head">
+      <h2>核心玩法 · 四步上手</h2>
+      <span>HOW TO PLAY</span>
+    </div>
+    <section class="steps">
+      <article class="step">
+        <div class="step-top"><span class="step-num">1</span><h3>闯关搭电路</h3></div>
+        <p><b>13 / 26 / 10 / 7 共 56 关</b>：从逻辑门、加法器、寄存器与 RAM，一路接成 ALU、指令译码器与 8 位 CPU。</p>
+      </article>
+      <article class="step">
+        <div class="step-top"><span class="step-num">2</span><h3>实时看信号</h3></div>
+        <p>手写 Canvas 导线自动绕行；<b>绿 = 1，红 = 0，蓝 = 多位</b>；输入可点，时钟可单步 / 连续 / 复位，导线与引脚实时报值。</p>
+      </article>
+      <article class="step">
+        <div class="step-top"><span class="step-num">3</span><h3>用例矩阵判定</h3></div>
+        <p>按下“测试”，逐条播放用例、矩阵逐列点亮；<b>门数 / 延迟 / 时钟成本</b>实时计量，三星目标只衡量代价。</p>
+      </article>
+      <article class="step">
+        <div class="step-top"><span class="step-num">4</span><h3>沙盒到实物板</h3></div>
+        <p>沙盒开放全部元件，可封装 / 展开自定义元件并导出 .json；<b>表驱动 Arduino 固件</b>绑定 D0–D13 / A0–A5，烧录后脱机运行。</p>
+      </article>
+    </section>
+
+    <div class="mid-head">
+      <h2>界面与实物实拍</h2>
+      <span>SCREENSHOTS &amp; BOARD</span>
+    </div>
+    <section class="shots">
+      <figure class="shot shot-big">
+        <div class="shot-frame"><img src="assets/cpu-level.png" alt="第 50 关：在自建 8 位 CPU 上运行机器码与汇编"></div>
+        <figcaption class="shot-cap">
+          <b>第 50 关 · 打孔编程</b><span class="shot-mark">8 位 CPU</span>
+          在自己搭出的 CPU 上运行机器码与汇编；下方是程序、字节与时钟读数。
+        </figcaption>
+      </figure>
+      <div class="shot-row">
+        <figure class="shot">
+          <div class="shot-frame"><img src="assets/chapter-map.png" alt="章节地图：4 章 56 关"></div>
+          <figcaption class="shot-cap"><b>章节地图</b><span class="shot-mark">4 章 56 关</span>第 4 章“实验性章节”默认在开发者模式显示。</figcaption>
+        </figure>
+        <figure class="shot">
+          <div class="shot-frame"><img src="assets/agent.png" alt="中文智能体在画板上逐条搭建与非门电路"></div>
+          <figcaption class="shot-cap"><b>中文智能体</b><span class="shot-mark">白名单工具</span>用自然语言描述需求，逐条放置与连线；每步进入同一撤销栈。</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <div class="center-foot">
+      <span>第 42 届江门市青少年科技创新大赛 · 计算机原理教育游戏</span>
+      <span>逻辑工坊 · 从与非门到 CPU</span>
+    </div>
+  </section>
+
+  <!-- ============================================================ RIGHT -->
+  <aside class="col col-right">
+    <section>
+      <div class="sec-head">
+        <span class="sec-num">04</span>
+        <span class="sec-title">硬件闭环</span>
+        <span class="sec-en">HARDWARE</span>
+        <span class="sec-rule"></span>
+      </div>
+      <div class="mini-shot">
+        <img src="assets/flash-panel.png" alt="开发板导出面板">
+      </div>
+      <div class="mini-cap">开发板导出：生成表驱动 Arduino 草图并绑定物理引脚。</div>
+      <div class="hw-list" style="margin-top:8px;">
+        <div class="feat">
+          <div class="feat-icon i-blue">板</div>
+          <div class="feat-body">
+            <div class="feat-title">表驱动 Arduino 导出</div>
+            <div class="feat-desc">Uno / Nano / Mega 预算估算；支持一位门、全加器、延迟线、一位存储与连接器，宽位元件会被明确拒绝。</div>
+          </div>
+        </div>
+        <div class="feat">
+          <div class="feat-icon i-teal">脚</div>
+          <div class="feat-body">
+            <div class="feat-title">引脚映射 · 脱机运行</div>
+            <div class="feat-desc">D0–D13 / A0–A5 可绑定；输出 digitalWrite，输入内部上拉（按钮接 GND）；烧录后脱离主机独立运行。</div>
+          </div>
+        </div>
+        <div class="feat">
+          <div class="feat-icon i-green">演</div>
+          <div class="feat-body">
+            <div class="feat-title">开发板实验室</div>
+            <div class="feat-desc">9 按钮 / 5 LED 五模式：逻辑门、全加器、计数器、两步加法器、计算器；虚拟板同步演示，并可从软件一键烧录 Uno。</div>
+          </div>
+        </div>
+        <div class="feat">
+          <div class="feat-icon i-violet">桥</div>
+          <div class="feat-body">
+            <div class="feat-title">本地桥 · 可复现</div>
+            <div class="feat-desc">arduino-cli 编译烧录；仅回环与游戏自身来源可调用；内置五模式总控固件与可打印标签卡。</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="sec-head">
+        <span class="sec-num">05</span>
+        <span class="sec-title">教学应用</span>
+        <span class="sec-en">EDUCATION</span>
+        <span class="sec-rule"></span>
+      </div>
+      <div class="edu-list">
+        <article class="card edu-card edu-1">
+          <h3><span>课堂</span>从一枚与非门到半加器</h3>
+          <p>无需安装客户端，在机房静态服务器上打开页面即可；输入可点、时钟可单步、导线即时变色，学生先预测、再观察、最后解释。</p>
+        </article>
+        <article class="card edu-card edu-2">
+          <h3><span>探究</span>从“会用”到“会造”</h3>
+          <p>沙盒开放全部元件，学生可复现课本电路、封装成自己的元件并搭出 8 位加法器；三星目标把“能算”推进到“算得省”。</p>
+        </article>
+        <article class="card edu-card edu-3">
+          <h3><span>编程</span>让 CPU 真的跑起来</h3>
+          <p>第 4 章把第 3 章的机器变成可编程计算机：机器码、汇编、条件跳转，以及密码锁与迷宫两个闭环谜题检验程序。</p>
+        </article>
+        <article class="card edu-card edu-4">
+          <h3><span>部署</span>断网也能上课</h3>
+          <p>dist/ 是纯静态文件，不依赖服务端；进度按机器 / 浏览器保存在本地；智能体是唯一需要联网的可选功能。</p>
+        </article>
+      </div>
+    </section>
+
+    <section>
+      <div class="sec-head">
+        <span class="sec-num">06</span>
+        <span class="sec-title">实验验证</span>
+        <span class="sec-en">VALIDATION</span>
+        <span class="sec-rule"></span>
+      </div>
+      <div class="res-grid">
+        <div class="res-box">
+          <div class="res-big">56 关</div>
+          <div class="res-label">章节闯关链</div>
+          <div class="res-sub">4 章 · 最后一关“图灵完备”</div>
+        </div>
+        <div class="res-box">
+          <div class="res-big">1810 项</div>
+          <div class="res-label">自动化测试通过</div>
+          <div class="res-sub">75 个测试文件 · 另 4 项环境跳过</div>
+        </div>
+        <div class="res-box">
+          <div class="res-big">0 依赖</div>
+          <div class="res-label">运行时依赖</div>
+          <div class="res-sub">手写内核 · 单向依赖 · 离线部署</div>
+        </div>
+        <div class="res-box">
+          <div class="res-big">3 门禁</div>
+          <div class="res-label">提交前自动门禁</div>
+          <div class="res-sub">pnpm build / test / smoke</div>
+        </div>
+      </div>
+      <div class="bars">
+        <div class="bars-title">关卡分布 <span>LEVELS BY CHAPTER</span></div>
+        <div class="bar-row"><span class="bar-label">CH.1 逻辑门</span><div class="bar-track"><div class="bar-fill b1" style="width:50%"></div></div><b>13</b></div>
+        <div class="bar-row"><span class="bar-label">CH.2 存储与运算</span><div class="bar-track"><div class="bar-fill b2" style="width:100%"></div></div><b>26</b></div>
+        <div class="bar-row"><span class="bar-label">CH.3 自建 CPU</span><div class="bar-track"><div class="bar-fill b3" style="width:38.5%"></div></div><b>10</b></div>
+        <div class="bar-row"><span class="bar-label">CH.4 编程实验</span><div class="bar-track"><div class="bar-fill b4" style="width:27%"></div></div><b>7</b></div>
+      </div>
+      <div class="card photo-card" style="margin-top:9px;">
+        <div class="photo-frame"><img src="assets/board.png" alt="9 按钮 5 LED 实物开发板"></div>
+        <div class="photo-cap"><b>实物开发板</b>：9 按钮 / 5 LED，可运行逻辑门、全加器、计数器、两步加法器与计算器；虚拟板与实物板使用同一组交互逻辑。</div>
+      </div>
+      <div class="future" style="margin-top:9px;">
+        <h3>未来展望</h3>
+        <div class="future-items">
+          <span>补齐第 5–7 章 · 37 关</span>
+          <span>64 位信号 · 更多开发板</span>
+          <span>教案 / 任务单 / 评价量表</span>
+          <span>智能体提示与解释</span>
+          <span>MIT 开源 · 静态离线推广</span>
+        </div>
+      </div>
+    </section>
+  </aside>
+</main>
+</body>
+</html>

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="45%" r="60%">
+      <stop offset="0" stop-color="#10324a"/>
+      <stop offset="1" stop-color="#07131f"/>
+    </radialGradient>
+  </defs>
+  <circle cx="100" cy="100" r="94" fill="url(#bg)" stroke="#1e536e" stroke-width="3"/>
+  <circle cx="100" cy="100" r="82" fill="none" stroke="#22e0ff" stroke-opacity="0.18" stroke-width="1.5" stroke-dasharray="4 6"/>
+  <g stroke="#22e0ff" stroke-width="4.5" stroke-linecap="square">
+    <path d="M70 42 V58 M100 42 V58 M130 42 V58 M70 142 V158 M100 142 V158 M130 142 V158"/>
+    <path d="M42 70 H58 M42 100 H58 M42 130 H58 M142 70 H158 M142 100 H158 M142 130 H158"/>
+  </g>
+  <rect x="58" y="58" width="84" height="84" rx="0" fill="#06101b" stroke="#22e0ff" stroke-width="3"/>
+  <rect x="68" y="68" width="64" height="64" fill="none" stroke="#00ff9c" stroke-opacity="0.5" stroke-width="2"/>
+  <text x="100" y="100" text-anchor="middle" font-family="Bahnschrift, 'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="25" font-weight="800" fill="#eaf7ff">8-BIT</text>
+  <text x="100" y="121" text-anchor="middle" font-family="Bahnschrift, 'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="19" font-weight="800" fill="#00ff9c">CPU</text>
+</svg>
