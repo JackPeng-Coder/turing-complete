@@ -70,12 +70,23 @@ body {
   position: relative;
   z-index: 1;
   min-width: 0;
+}
+/* 四个部分的内容统一内缩 5% 并居中，四边留出更均衡的裁切安全边 */
+.col-inner {
   display: flex;
   flex-direction: column;
+  transform: scale(0.95);
+  transform-origin: top left;
 }
-.col-left { padding: 0 16px 0 54px; gap: 16px; }
-.col-right { padding: 0 54px 0 16px; gap: 16px; }
-.col-center { padding: 0 14px; gap: 12px; }
+.col-left .col-inner { width: 380px; margin-left: 70px; gap: 16px; }
+.col-center .col-inner {
+  width: 872px;
+  height: 1604px;
+  margin: 0 auto;
+  gap: 12px;
+  transform-origin: top center;
+}
+.col-right .col-inner { width: 380px; margin-left: auto; margin-right: 70px; gap: 16px; transform-origin: top right; }
 
 /* --------------------------------------------------------------- sections */
 .sec-head {
@@ -546,19 +557,27 @@ body {
   position: relative;
   width: 1800px;
   height: 440px;
-  /* 顶部横眉 900×220 mm：文字往上靠，底部保留 62 mm 空白 */
-  padding: 18px 52px 124px;
   overflow: hidden;
-  display: grid;
-  grid-template-columns: 260px minmax(0, 1fr) 338px;
-  gap: 26px;
-  align-items: center;
   background:
     radial-gradient(680px 420px at 96% 8%, rgba(10, 132, 255, 0.20), rgba(10, 132, 255, 0) 68%),
     radial-gradient(560px 400px at 2% 100%, rgba(0, 255, 156, 0.09), rgba(0, 255, 156, 0) 70%),
     #050b13;
   font-family: var(--font-ui);
   color: var(--ink);
+}
+/* 顶部横眉 900×220 mm：标题文字靠上（下方留白 ≥ 6 cm），整体再内缩 5% 居中 */
+.flap-inner {
+  position: absolute;
+  left: 52px;
+  top: 64px;
+  width: 1696px;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr) 338px;
+  gap: 26px;
+  align-items: center;
+  transform: scale(0.95);
+  transform-origin: top center;
 }
 .flap::before {
   content: "";
@@ -580,7 +599,7 @@ body {
   border: 1px solid rgba(34, 224, 255, 0.13);
   background: radial-gradient(circle, rgba(34, 224, 255, 0.055), rgba(34, 224, 255, 0) 66%);
 }
-.flap > * { position: relative; z-index: 1; }
+.flap-inner > * { position: relative; z-index: 1; }
 .flap-logo { display: flex; align-items: center; justify-content: center; }
 .flap-logo img { width: 248px; height: 248px; }
 .flap-main { display: flex; flex-direction: column; justify-content: center; min-width: 0; }
