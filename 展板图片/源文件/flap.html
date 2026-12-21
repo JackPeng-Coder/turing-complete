@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <title>逻辑工坊 · 900×220 顶部贴片</title>
 <link rel="stylesheet" href="poster.css">
+<style>
+/* 印刷 PDF：900×220 mm，1800 CSS px = 900 mm（1 px = 0.5 mm） */
+@page { size: 900mm 220mm; margin: 0; }
+@media print {
+  html, body { width: 900mm; height: 220mm; overflow: hidden; background: #050b13; }
+  .flap { transform: scale(1.889763779527559); transform-origin: 0 0; }
+}
+</style>
 </head>
 <body>
 <header class="flap">
@@ -13,7 +21,7 @@
       <span class="flap-pill">以门筑芯 · 以玩促学</span>
       <span class="flap-kicker">计算机原理教育游戏</span>
     </div>
-    <div class="flap-title"><span class="big">逻辑工坊</span><span class="sub">从与非门到 CPU</span></div>
+    <div class="flap-title"><span class="big"><span class="tone-cyan">逻辑</span><span class="tone-green">工坊</span></span><span class="sub">从与非门到 CPU</span></div>
     <div class="flap-tag">从一枚与非门开始，亲手搭出会跑程序的 8 位 CPU</div>
     <div class="flap-sub"><b>4 章 · 56 关</b> · 手写内核 · 零运行时依赖 · 全中文可离线 · Arduino 实物闭环</div>
   </div>

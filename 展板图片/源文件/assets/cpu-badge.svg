@@ -11,8 +11,19 @@
     <path d="M70 42 V58 M100 42 V58 M130 42 V58 M70 142 V158 M100 142 V158 M130 142 V158"/>
     <path d="M42 70 H58 M42 100 H58 M42 130 H58 M142 70 H158 M142 100 H158 M142 130 H158"/>
   </g>
-  <rect x="58" y="58" width="84" height="84" rx="0" fill="#06101b" stroke="#22e0ff" stroke-width="3"/>
+  <rect x="58" y="58" width="84" height="84" fill="#06101b" stroke="#22e0ff" stroke-width="3"/>
   <rect x="68" y="68" width="64" height="64" fill="none" stroke="#00ff9c" stroke-opacity="0.5" stroke-width="2"/>
-  <text x="100" y="100" text-anchor="middle" font-family="Bahnschrift, 'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="25" font-weight="800" fill="#eaf7ff">8-BIT</text>
-  <text x="100" y="121" text-anchor="middle" font-family="Bahnschrift, 'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="19" font-weight="800" fill="#00ff9c">CPU</text>
+  <g fill="#22e0ff">
+    <rect x="76" y="80" width="10" height="10"/>
+    <rect x="90" y="80" width="10" height="10"/>
+    <rect x="104" y="80" width="10" height="10"/>
+    <rect x="118" y="80" width="10" height="10"/>
+  </g>
+  <g fill="#00ff9c">
+    <rect x="76" y="100" width="10" height="10"/>
+    <rect x="90" y="100" width="10" height="10"/>
+    <rect x="104" y="100" width="10" height="10"/>
+    <rect x="118" y="100" width="10" height="10"/>
+  </g>
+  <rect x="76" y="118" width="52" height="4" fill="#22e0ff" fill-opacity="0.55"/>
 </svg>

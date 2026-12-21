@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <title>逻辑工坊 · 展板 1200×1200</title>
 <link rel="stylesheet" href="poster.css">
+<style>
+/* 印刷 PDF：1200×1200 mm，1800 CSS px = 1200 mm（1 px = 2/3 mm） */
+@page { size: 1200mm 1200mm; margin: 0; }
+@media print {
+  html, body { width: 1200mm; height: 1200mm; overflow: hidden; background: #050b13; }
+  .board { transform: scale(2.519685039370079); transform-origin: 0 0; }
+}
+</style>
 </head>
 <body>
 <main class="board">
@@ -174,7 +182,7 @@
           <div class="hero-en">FROM NAND TO CPU · COMPUTER ARCHITECTURE EDUCATION GAME</div>
         </div>
       </div>
-      <h1 class="hero-title">逻辑工坊</h1>
+      <h1 class="hero-title"><span class="tone-cyan">逻辑</span><span class="tone-green">工坊</span></h1>
       <div class="hero-subline">
         <b>从与非门到 CPU</b>
         <span>从一枚与非门出发，<i>亲手搭出一台会跑程序的 8 位 CPU</i></span>
