@@ -17,6 +17,11 @@ import {
 import { buildImage } from '../flash/build';
 import { isImage, type ImageRefusal, type ProgramImage } from '../flash/image';
 import { boardPinChoices } from '../flash/pins';
+import {
+  loadFlashPrefs as loadPrefs,
+  saveFlashPrefs as savePrefs,
+  subscribeFlashPrefs,
+} from '../flash/prefs';
 import { isSandbox, sandboxPins } from '../levels/sandbox';
 import { circuitSignature } from '../persist/sandbox';
 
@@ -58,64 +63,6 @@ export interface FlashPanelOptions {
   fetch?: FetchLike;
   /** 下载的草图去向，供测试使用；默认用 Blob 触发浏览器下载。 */
   onDownload?(fileName: string, sketch: string): void;
-}
-
-/** 面板在两次刷新之间记住桥与开发板的 localStorage 键。 */
-const PREFS_KEY = 'tc.flash.v1';
-
-interface Prefs {
-  readonly url?: string;
-  /** `BOARD_CHOICES` 里某一行的 id；Nano 的旧 bootloader 之所以也单独成行，就是为了能把这一选择记住。 */
-  readonly board?: string;
-  /** 独立运行的时钟频率（Hz）；0 表示只跑组合逻辑。 */
-  readonly clockHz?: number;
-  /** 连接器 id 到板子引脚的映射，即「引脚」卡里的分配。 */
-  readonly pins?: Readonly<Record<string, string>>;
-}
-
-function loadPrefs(): Prefs {
-  try {
-    const raw = globalThis.localStorage?.getItem(PREFS_KEY);
-    if (raw === null || raw === undefined) return {};
-    const parsed: unknown = JSON.parse(raw);
-    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
-    const record = parsed as Record<string, unknown>;
-    const url = typeof record.url === 'string' && record.url.trim() !== '' ? record.url : undefined;
-    const board =
-      typeof record.board === 'string' && BOARD_CHOICES.some((entry) => entry.id === record.board)
-        ? record.board
-        : undefined;
-    const pins: Record<string, string> = {};
-    if (record.pins !== null && typeof record.pins === 'object' && !Array.isArray(record.pins)) {
-      for (const [id, value] of Object.entries(record.pins as Record<string, unknown>)) {
-        if (typeof value === 'string' && value.trim() !== '') pins[id] = value.trim();
-      }
-    }
-    const clockHz =
-      typeof record.clockHz === 'number' &&
-      Number.isInteger(record.clockHz) &&
-      record.clockHz >= 0 &&
-      record.clockHz <= 1000
-        ? record.clockHz
-        : undefined;
-    return {
-      ...(url === undefined ? {} : { url }),
-      ...(board === undefined ? {} : { board }),
-      ...(clockHz === undefined ? {} : { clockHz }),
-      ...(Object.keys(pins).length === 0 ? {} : { pins }),
-    };
-  } catch {
-    // 存档损坏或不可读就当作"没有偏好"，绝不让启动因此失败。
-    return {};
-  }
-}
-
-function savePrefs(prefs: Prefs): void {
-  try {
-    globalThis.localStorage?.setItem(PREFS_KEY, JSON.stringify(prefs));
-  } catch {
-    // 隐私模式或配额已满都会让保存变成空操作；输入框本身仍然照常工作。
-  }
 }
 
 function element<K extends keyof HTMLElementTagNameMap>(
@@ -282,6 +229,18 @@ export function mountFlashPanel(
   /** 连接器 id 到板子引脚；由「引脚」卡修改，并持久化到偏好设置里。 */
   const pinMap: Record<string, string> = { ...(prefs.pins ?? {}) };
   const unsubscribe = store.subscribe(() => {
+    if (visible) render();
+  });
+  // 示例载入、或另一个读取方（实物板挂载条）改动引脚后，从共享偏好里同步回来。
+  const unsubscribePrefs = subscribeFlashPrefs(() => {
+    const next = loadPrefs().pins ?? {};
+    const current = Object.keys(pinMap);
+    const same =
+      current.length === Object.keys(next).length &&
+      current.every((id) => pinMap[id] === next[id]);
+    if (same) return;
+    for (const id of current) delete pinMap[id];
+    Object.assign(pinMap, next);
     if (visible) render();
   });
 
@@ -678,6 +637,7 @@ export function mountFlashPanel(
     },
     destroy() {
       unsubscribe();
+      unsubscribePrefs();
       wrap.remove();
     },
   };

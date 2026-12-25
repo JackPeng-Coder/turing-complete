@@ -22,7 +22,6 @@ export function mountMap(
   root: HTMLElement,
   store: Store<AppState>,
   onSelect: (levelId: string) => void,
-  onOpenLab?: () => void,
   onOpenExample?: (id: ExampleId) => void,
 ): { render(): void } {
   const section = document.createElement('section');
@@ -135,42 +134,8 @@ export function mountMap(
     sandbox.append(key, body);
     section.append(sandbox);
 
-    // 开发板实验室：和沙盒并列的另一个去处。虚拟板面与四个演示模式把
-    // 实物板上的按钮/LED 行为搬进了软件，也能通过本地桥烧录到 Uno。
-    if (onOpenLab !== undefined) {
-      const lab = document.createElement('section');
-      lab.className = 'map-chapter map-sandbox map-lab';
-      const labKey = document.createElement('div');
-      labKey.className = 'map-chapter-key';
-      const labMark = document.createElement('b');
-      labMark.textContent = '实验';
-      const labSize = document.createElement('span');
-      labSize.textContent = '开发板';
-      const labNote = document.createElement('span');
-      labNote.textContent = '9 键 · 5 灯';
-      labKey.append(labMark, labSize, labNote);
-
-      const labBody = document.createElement('div');
-      labBody.className = 'map-sandbox-body';
-      const labEnter = document.createElement('button');
-      labEnter.type = 'button';
-      labEnter.className = 'map-sandbox-open map-lab-open';
-      const labName = document.createElement('span');
-      labName.className = 'map-sandbox-name';
-      labName.textContent = '开发板实验室';
-      const labDetail = document.createElement('span');
-      labDetail.className = 'map-sandbox-note';
-      labDetail.textContent = '逻辑门 · 计数器 · 两步加法器 · 计算器 · 可烧录到 Uno';
-      labEnter.append(labName, labDetail);
-      labEnter.title = '在软件里按下板子的 9 个按钮、看 5 个 LED 反应；也可以把当前模式烧录到真实开发板';
-      labEnter.addEventListener('click', () => onOpenLab());
-      labBody.append(labEnter);
-      lab.append(labKey, labBody);
-      section.append(lab);
-    }
-
-    // 内置的 8 位沙盒示例：以前是四个需要手动导入的 JSON 文件，现在作为
-    // 软件的示例入口直接出现在地图上，点一下就把电路装进沙盒。
+    // 内置门级示例：板载逻辑门/全加器把实物板当作 I/O 挂到画布电路上，
+    // 8 位加法器与 8×8 乘法器则全部由基础门展开。点一下就把电路装进沙盒。
     if (onOpenExample !== undefined) {
       const examples = document.createElement('section');
       examples.className = 'map-chapter map-sandbox map-examples';
@@ -179,7 +144,7 @@ export function mountMap(
       const exMark = document.createElement('b');
       exMark.textContent = '示例';
       const exSize = document.createElement('span');
-      exSize.textContent = '电路';
+      exSize.textContent = '基础门';
       const exNote = document.createElement('span');
       exNote.textContent = '一键载入';
       exKey.append(exMark, exSize, exNote);

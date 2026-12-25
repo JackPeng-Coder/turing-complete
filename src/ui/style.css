@@ -1521,169 +1521,99 @@ button { font-family: inherit; }
 .flash-pin-list .flash-pin-name { flex: 0 0 5.6em; }
 .flash-pin-list .flash-input { flex: 1 1 auto; font-size: 11px; }
 
-/* ------------------------------------------------------- 开发板实验室 -- */
-.workspace.lab-open {
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr);
-  grid-template-areas: "editor";
-}
-.workspace.lab-open > :not(.editor) { display: none; }
-.screen-lab {
-  overflow: auto;
-  padding: 22px 24px 40px;
-  background-image:
-    linear-gradient(rgba(34, 224, 255, 0.045) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(34, 224, 255, 0.045) 1px, transparent 1px);
-  background-size: 34px 34px;
-}
-.lab { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
-.lab-head {
+/* ------------------------------------------------------- 实物板挂载条 -- */
+/* 沙盒顶部的 9 键 / 5 LED 板条：没有自己的逻辑，只是通过引脚映射把
+   按钮 D0–D8 接到 level_input、把 LED D9–D13 接到 level_output。 */
+.board-mount {
+  flex: 0 0 auto;
   display: flex;
-  flex-wrap: wrap;
-  gap: 10px 14px;
-  align-items: flex-start;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--hair);
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 10px 8px;
+  background: var(--slab);
+  border-bottom: 1px solid var(--hair-lit);
 }
-.lab-heading { flex: 1 1 380px; min-width: 0; }
-.lab-modes, .lab-reset, .lab-labels { flex: 0 0 auto; }
-.lab-heading h2 {
-  margin: 0 0 6px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 16px;
+.board-mount[hidden] { display: none; }
+.board-mount-head { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.board-mount-title {
+  flex: 0 0 auto;
+  font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.16em;
   color: var(--neon);
 }
-.lab-heading h2::after { content: ''; flex: 1 1 auto; height: 1px; background: var(--hair); }
-.lab-sub { margin: 0; font-size: 11.5px; line-height: 1.6; color: var(--text-muted); }
-.lab-modes { display: flex; border: 1px solid var(--hair); background: var(--slab); }
-.lab-mode {
-  padding: 8px 12px;
-  border: 0;
-  border-right: 1px solid var(--hair);
-  background: transparent;
+.board-mount-hint {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 10.5px;
   color: var(--text-muted);
-  font-family: inherit;
-  font-size: 12px;
-  letter-spacing: 0.08em;
-  cursor: pointer;
-  transition: border-color 90ms linear, background-color 90ms linear, color 90ms linear;
 }
-.lab-mode:last-child { border-right: 0; }
-.lab-mode:hover { color: var(--text); }
-.lab-mode--active { background: var(--slab-lit); color: var(--neon); }
-.lab-reset {
-  padding: 8px 10px;
+.board-mount-flash {
+  flex: 0 0 auto;
+  padding: 3px 8px;
   border: 1px solid var(--hair);
-  background: var(--slab);
+  background: var(--slab-lit);
   color: var(--text-muted);
   font-family: inherit;
-  font-size: 11px;
+  font-size: 10.5px;
   letter-spacing: 0.06em;
   cursor: pointer;
 }
-.lab-reset:hover { border-color: var(--hot); color: var(--hot); }
-.lab-hint {
-  margin: 0;
-  padding: 8px 10px;
-  border-left: 2px solid var(--neon-dim);
-  background: var(--slab);
-  color: var(--text-muted);
-  font-size: 11.5px;
-  line-height: 1.65;
-}
-.lab-board {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 16px 18px 18px;
-  border: 1px solid var(--hair);
-  background: var(--slab);
-}
-.lab-leds { display: flex; gap: 12px; padding: 4px 8px 2px; }
-.lab-led-unit { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 5px; }
-.lab-led-port { font-size: 11px; letter-spacing: 0.12em; color: var(--neon); }
-.lab-led {
-  width: 100%;
-  max-width: 150px;
-  height: 30px;
-  border: 1px solid var(--hair-lit);
-  background: var(--idle);
-}
-.lab-led--on { background: var(--on); border-color: var(--on); }
-.lab-led--blink { animation: lab-blink 0.9s steps(1, end) infinite; }
-@keyframes lab-blink {
-  0%, 49% { background: var(--on); border-color: var(--on); }
-  50%, 100% { background: var(--idle); border-color: var(--hair-lit); }
-}
-.lab-led-weight { font-size: 10.5px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
-.lab-readout {
-  display: flex;
-  align-items: baseline;
-  gap: 14px;
-  padding: 6px 10px;
-  border-top: 1px solid var(--hair);
-  border-bottom: 1px solid var(--hair);
-  font-variant-numeric: tabular-nums;
-}
-.lab-readout-label { font-size: 11px; letter-spacing: 0.16em; color: var(--neon-dim); }
-.lab-readout-bits { font-size: 18px; letter-spacing: 0.2em; color: var(--text); }
-.lab-readout-value { margin-left: auto; font-size: 16px; color: var(--neon); }
-.lab-status { display: flex; flex-direction: column; gap: 3px; min-height: 42px; padding: 2px; }
-.lab-phase { font-size: 12px; letter-spacing: 0.08em; color: var(--neon); }
-.lab-detail { font-size: 13px; line-height: 1.5; color: var(--text); }
-.lab-keys { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 6px; }
-.lab-key {
-  position: relative;
+.board-mount-flash:hover { border-color: var(--hot); color: var(--hot); }
+.board-mount-body { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.board-mount-leds { display: flex; align-items: center; gap: 5px; flex: 0 0 auto; }
+.board-mount-led {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 4px;
-  min-height: 62px;
-  padding: 8px 4px 6px;
+  gap: 1px;
+  width: 38px;
+  padding: 2px 2px 2px;
   border: 1px solid var(--hair);
   background: var(--slab-lit);
-  color: var(--text);
-  font-family: inherit;
-  cursor: pointer;
-  transition: border-color 90ms linear, color 90ms linear;
 }
-.lab-key:hover:not(:disabled) { border-color: var(--hot); }
-.lab-key:active:not(:disabled), .lab-key.is-down { border-color: var(--hot); color: var(--hot); }
-.lab-key:disabled { opacity: 0.35; cursor: not-allowed; }
-.lab-key-index { font-size: 10px; letter-spacing: 0.1em; color: var(--neon-dim); }
-.lab-key-role { font-size: 11.5px; line-height: 1.25; text-align: center; }
-.lab-key-state { position: absolute; top: 4px; right: 5px; font-size: 10px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
-.lab-key--high { border-color: var(--on); }
-.lab-key--high .lab-key-role, .lab-key--high .lab-key-state { color: var(--on); }
-.lab-flash {
+.board-mount-lamp {
+  width: 22px;
+  height: 7px;
+  border: 1px solid var(--hair-lit);
+  background: var(--idle);
+}
+.board-mount-led--on .board-mount-lamp { background: var(--on); border-color: var(--on); }
+.board-mount-led--unknown .board-mount-lamp { background: var(--bit-unknown); border-color: var(--hair-lit); }
+.board-mount-led-label { font-size: 9.5px; letter-spacing: 0.06em; color: var(--neon-dim); }
+.board-mount-weight { font-size: 8.5px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.board-mount-led-bit { font-size: 9px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.board-mount-led--on .board-mount-led-bit { color: var(--on); }
+.board-mount-keys { display: flex; gap: 4px; flex: 1 1 220px; min-width: 0; justify-content: flex-end; }
+.board-mount-key {
+  flex: 1 1 0;
+  min-width: 26px;
+  max-width: 52px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 12px 14px;
+  align-items: center;
+  padding: 2px 1px 2px;
   border: 1px solid var(--hair);
-  background: var(--slab);
+  background: var(--slab-lit);
+  color: var(--text-muted);
+  font-family: inherit;
+  cursor: pointer;
 }
-.lab-flash-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px; }
-.lab-flash-head h3 { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.12em; color: var(--neon); }
-.lab-flash-mode { font-size: 11px; color: var(--text-muted); }
-.lab-flash-note { margin: 0; font-size: 11.5px; line-height: 1.55; color: var(--text-muted); }
-.lab-flash-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.lab-flash-port { flex: 1 1 260px; min-width: 160px; }
-.lab-flash-log { max-height: 140px; }
-.lab-flash .flash-note { margin: 0; }
-.map-lab .map-chapter-key b { color: var(--amber); }
+.board-mount-key:hover:not(:disabled) { border-color: var(--hot); color: var(--text); }
+.board-mount-key:disabled { opacity: 0.35; cursor: not-allowed; }
+.board-mount-key--on { border-color: var(--on); background: rgba(0, 255, 156, 0.12); color: var(--on); }
+.board-mount-key-num { font-size: 14px; line-height: 1.1; font-weight: 600; font-variant-numeric: tabular-nums; }
+.board-mount-key-pin { font-size: 8.5px; line-height: 1.2; letter-spacing: 0.04em; color: var(--text-muted); }
+.board-mount-key-state { font-size: 8.5px; line-height: 1.2; color: var(--text-muted); }
+.board-mount-key--on .board-mount-key-state { color: var(--on); }
+
 .map-examples-body { display: flex; flex-wrap: wrap; gap: 6px; }
 .map-example-open { flex: 1 1 220px; max-width: 380px; }
 @media (max-width: 900px) {
-  .lab-heading { flex-basis: 100%; }
-  .lab-modes { flex-wrap: wrap; }
-  .lab-keys { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-  .lab-leds { gap: 6px; }
+  .board-mount-hint { display: none; }
 }
 
 /* 无障碍底线：非必要的动画一律不出现。 */

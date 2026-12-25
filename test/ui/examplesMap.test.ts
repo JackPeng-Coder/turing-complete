@@ -31,44 +31,26 @@ function makeStore(): Store<AppState> {
   });
 }
 
-describe('chapter map: board lab entry', () => {
-  it('shows the lab entry only when the open callback exists and invokes it', () => {
+describe('chapter map: gate-level examples', () => {
+  it('lists the built-in gate-level examples only when the loader callback exists', () => {
     const without = document.createElement('div');
     mountMap(without, makeStore(), () => {});
-    expect(without.querySelector('.map-lab-open')).toBeNull();
-
-    const root = document.createElement('div');
-    let opened = 0;
-    mountMap(root, makeStore(), () => {}, () => {
-      opened += 1;
-    });
-    const entry = root.querySelector<HTMLButtonElement>('.map-lab-open');
-    expect(entry).not.toBeNull();
-    expect(entry?.textContent).toContain('开发板实验室');
-    entry?.click();
-    expect(opened).toBe(1);
-    // It sits beside the sandbox, without disturbing the campaign tiles.
-    expect(root.querySelectorAll('.map-tile').length).toBeGreaterThan(0);
-    expect(root.querySelector('.map-sandbox-open')).not.toBeNull();
-  });
-
-  it('lists the built-in 8-bit sandbox examples only when the loader callback exists', () => {
-    const without = document.createElement('div');
-    mountMap(without, makeStore(), () => {}, () => {});
     expect(without.querySelector('.map-example-open')).toBeNull();
+    expect(without.querySelector('.map-lab-open')).toBeNull();
+    expect(without.textContent).not.toContain('开发板实验室');
 
     const root = document.createElement('div');
     const picked: string[] = [];
-    mountMap(root, makeStore(), () => {}, () => {}, (id) => picked.push(id));
+    mountMap(root, makeStore(), () => {}, (id) => picked.push(id));
     const entries = [...root.querySelectorAll<HTMLButtonElement>('.map-example-open')];
     expect(entries.map((entry) => entry.dataset.example)).toEqual(
       SANDBOX_EXAMPLES.map((example) => example.id),
     );
-    expect(root.textContent).toContain('8 位加法器');
-    expect(root.textContent).toContain('8 位乘法器');
-    expect(root.textContent).toContain('8 位计数器');
-    expect(root.textContent).toContain('8 位四则计算器');
-    entries.find((entry) => entry.dataset.example === 'multiplier8')!.click();
-    expect(picked).toEqual(['multiplier8']);
+    for (const example of SANDBOX_EXAMPLES) {
+      expect(root.textContent).toContain(example.name.zh);
+    }
+    entries.find((entry) => entry.dataset.example === 'boardFullAdder')!.click();
+    expect(picked).toEqual(['boardFullAdder']);
+    expect(root.querySelector('.map-lab-open')).toBeNull();
   });
 });

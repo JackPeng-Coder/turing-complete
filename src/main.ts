@@ -41,7 +41,8 @@ import { createProgramRun, type ProgramRun } from './levels/run';
 import { mountIde } from './ui/ide';
 import { mountDebug } from './ui/debug';
 import { mountFlashPanel, type FlashPanel } from './ui/flashPanel';
-import { mountBoardLab, type BoardLabPanel } from './ui/boardLab';
+import { setFlashPins } from './flash/prefs';
+import { mountBoardMount, type BoardMountPanel } from './ui/boardMount';
 import type { LevelSpec } from './levels/spec';
 /**
  * 组合根：把状态、界面、智能体与持久化装配成一个应用。
@@ -265,22 +266,24 @@ if (app) {
   const mapScreen = document.createElement('div');
   mapScreen.className = 'screen screen-map';
   mapScreen.hidden = true;
-  const labScreen = document.createElement('div');
-  labScreen.className = 'screen screen-lab';
-  labScreen.hidden = true;
-  screens.append(boardScreen, mapScreen, labScreen);
+  screens.append(boardScreen, mapScreen);
   editor.append(screens);
 
   // 编辑区的操作条：画板自己的控件参与布局、排在画布上方，因此永远不会盖住导线。
   const editorActions = document.createElement('div');
   editorActions.className = 'editor-actions';
 
+  // 实物板挂载条：把 9 键 / 5 LED 板条固定在画布上方，通过引脚映射与沙盒连接器相连。
+  const boardMountRoot = document.createElement('div');
+  boardMountRoot.className = 'board-mount';
+  boardMountRoot.hidden = true;
+
   const stage = document.createElement('div');
   stage.className = 'board-stage';
   const canvas = document.createElement('canvas');
   canvas.className = 'board';
   stage.append(canvas);
-  boardScreen.append(editorActions, stage);
+  boardScreen.append(editorActions, boardMountRoot, stage);
 
   const secondary = document.createElement('aside');
   secondary.className = 'sidebar sidebar-secondary';
@@ -358,12 +361,10 @@ if (app) {
    * 一个可变的句柄就是衔接点（与 onLayoutResize 留给画板的是同一种做法）。
    */
   let flashPanel: FlashPanel | null = null;
-  /** 挂载之后的开发板实验室；`showScreen` 负责把它的可见性同步给键盘监听。 */
-  let boardLab: BoardLabPanel | null = null;
-  /** shell 在挂载之后才存在；切换屏幕时调用它刷新标题覆盖。 */
+  /** 挂载之后的实物板挂载条；`sample()` 每次读数更新时刷新它的按钮/LED。 */
+  let boardMount: BoardMountPanel | null = null;
+  /** shell 在挂载之后才存在；构建完成时调用它刷新顶栏。 */
   let renderShell: () => void = () => {};
-  /** 当前屏幕，供 shell 决定是否把标题换成「开发板实验室」。 */
-  let currentScreen: 'board' | 'map' | 'lab' = 'board';
 
   /** 活动栏图标既指示当前显示哪个视图，也指示对应的停靠区是否展开。 */
   const syncRail = (): void => {
@@ -595,6 +596,7 @@ if (app) {
       grid: gridOn,
       ghost,
     };
+    boardMount?.render();
   };
 
   /**
@@ -890,13 +892,9 @@ if (app) {
     });
   };
 
-  const showScreen = (which: 'board' | 'map' | 'lab'): void => {
-    currentScreen = which;
-    workspace.classList.toggle('lab-open', which === 'lab');
+  const showScreen = (which: 'board' | 'map'): void => {
     boardScreen.hidden = which !== 'board';
     mapScreen.hidden = which !== 'map';
-    labScreen.hidden = which !== 'lab';
-    boardLab?.setVisible(which === 'lab');
     renderShell();
     // 隐藏的画布没有可绘制的盒子；切回来时重绘，并为当前打开的关卡重建读数区。
     // 停止时钟不在这里做：离开画板去看地图是唯一必须停表的切换，
@@ -1508,6 +1506,9 @@ if (app) {
     const example = exampleById(id);
     if (example === null) return;
     openLevel(SANDBOX_ID);
+    // 板载示例自带引脚映射：先写入共享设置，随后 store 更新时实物板挂载条与
+    // 底部「开发板」面板都会立刻按同一份映射显示；8 位示例不挂板，清空旧映射。
+    setFlashPins(example.pins ?? {});
     applyImportedFile(serializeCircuit(example.build(), []));
     store.set({
       status: {
@@ -1517,15 +1518,9 @@ if (app) {
     });
   };
 
-  const openLab = (): void => {
-    showScreen('lab');
-    boardLab?.render();
-  };
-  const mapRender = mountMap(mapScreen, store, openLevel, openLab, openExample);
+  const mapRender = mountMap(mapScreen, store, openLevel, openExample);
 
   const shell = mountShell(app, store, {
-    titleOverride: () =>
-      currentScreen === 'lab' ? { index: '实验', name: '开发板实验室' } : null,
     onOpenMap: () => {
       // 离开画板就停掉它的时钟。画板屏幕只是被隐藏而不是卸载，
       // 否则两个定时器都会继续给一张没人看得见的电路打节拍：
@@ -1563,7 +1558,14 @@ if (app) {
   // Arduino 面板是沙盒工具；它的标签页在其他关卡由 mountBench 隐藏。
   // 它从 store（而不是本闭包里的副本）读电路与关卡，“同步输入”时才惰性读取 vector。
   flashPanel = mountFlashPanel(viewBoard, store);
-  boardLab = mountBoardLab(labScreen);
+  boardMount = mountBoardMount(boardMountRoot, store, {
+    vector: () => vector,
+    outputs: () => levelOutputs(),
+    onToggle: (pinId) => {
+      driveTo({ ...vector, [pinId]: (vector[pinId] ?? 0) ^ 1 });
+    },
+    onOpenFlash: () => showPanel('board'),
+  });
   const truth = mountTruthTable(viewCases, store, {
     live: levelOutputs,
     active: () => activeCase,
