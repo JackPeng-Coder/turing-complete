@@ -206,7 +206,7 @@ const PHASE0_DEF_IDS = [
  * 计价——但它是第 2 章的元件（第 20 关的奖励），不属于 phase 0 交付的内容，所以
  * 没有写进 PHASE0_DEF_IDS：那个名字和顺序描述的是另一套集合。
  */
-const POST_PHASE0_DEF_IDS = ['full_adder'] as const;
+const POST_PHASE0_DEF_IDS = ['full_adder', 'button'] as const;
 
 /**
  * 游戏发放的全部元件 id：phase 0 的 1 位元件、之后补的 1 位门，然后是宽位家族
@@ -260,6 +260,22 @@ export const BASE_DEFS: readonly ComponentDef[] = [
   // 这个元件有两个具名输出，所以手写而不是用 gate() 生成；它的 9 与非门单元
   // 以及该计数的构造写在该 def 处。
   fullAdder,
+
+  // 画板按钮：和关卡输入一样没有内部逻辑，输出位由界面点击直接驱动；
+  // 它属于沙盒的交互元件，不能被电平驱动的关卡托盘误用，也不进入烧录器。
+  {
+    id: 'button',
+    name: { zh: '按钮', en: 'Button' },
+    category: 'io',
+    inputs: [],
+    outputs: [{ id: 'out', width: 1 }],
+    cost: 0,
+    sequential: false,
+    stateBytes: 0,
+    evaluate: () => {
+      // 由画板点击或 I/O 面板直接写入输出槽；没有可求值的内部逻辑。
+    },
+  },
 
   // 关卡 IO 管线元件。在托盘中始终可用，不通过解锁获得。
   {

@@ -2,7 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { addInstance, emptyGraph } from '../../src/core/graph';
 import { BASE_DEFS } from '../../src/core/defs/index';
 import { createRegistry } from '../../src/core/registry';
-import { hitTest, pinPosition, screenToWorld, snap, worldToScreen } from '../../src/ui/board/view';
+import {
+  MAX_ZOOM,
+  MIN_ZOOM,
+  clampZoom,
+  hitTest,
+  pinPosition,
+  screenToWorld,
+  snap,
+  worldToScreen,
+} from '../../src/ui/board/view';
 import { instanceHeight } from '../../src/ui/board/geometry';
 
 const registry = createRegistry(BASE_DEFS);
@@ -17,6 +26,13 @@ describe('camera', () => {
 
   it('translates without scaling when zoom is 1', () => {
     expect(worldToScreen({ x: 10, y: 20, zoom: 1 }, { x: 5, y: 5 })).toEqual({ x: 15, y: 25 });
+  });
+
+  it('allows zooming far enough out for large circuits and clamps only at the new bounds', () => {
+    expect(MIN_ZOOM).toBeLessThanOrEqual(0.05);
+    expect(clampZoom(0.08)).toBe(0.08);
+    expect(clampZoom(0.0001)).toBe(MIN_ZOOM);
+    expect(clampZoom(999)).toBe(MAX_ZOOM);
   });
 });
 

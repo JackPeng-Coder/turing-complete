@@ -7,6 +7,14 @@
  *   驱动电路，并看到中间门与导线的实时电平。
  * - 两个纯组合示例展示基础门的扩展能力：8 位行波进位加法器（8 个用
  *   XOR/AND/OR 展开的全加器）和 8×8 乘法器（320 个基础门，整齐阵列）。
+ * - 8 位计数器示例：9 个按钮输入经边沿检测驱动 8 位计数状态，全部用基础门与
+ *   1 位存储器搭出；不使用 `counter8` / `reg8` / `add8`，连接器全部是一位，
+ *   因此能直接烧录到 Uno。
+ * - 8 位四则/科学计算器是纯组合软件示例：两个 8 位输入、带标签按钮（运算符
+ *   同组互斥、等号独立）和 16 位输出，加/减/乘/除全部用基础门搭成；科学版
+ *   另加取余、平方与平方根，同样不调用任何宽位运算器。
+ * - 三个新增板载示例：4 位加法器、按键翻转灯与 5 位时钟秒表；前两个用 100 Hz
+ *   按钮边沿采样，秒表用 1 Hz 时钟自动计数。
  *
  * 所有示例都是普通沙盒图：可以继续编辑、导出、导入，也可以用底部「开发板」
  * 面板把 1 位电路烧录到 Uno（板载示例的引脚映射已自动填好）。
@@ -14,23 +22,36 @@
 
 import type { Graph, Instance, Wire } from '../core/graph';
 import { addInstance, connect, emptyGraph } from '../core/graph';
+import {
+  buildCalculator8Gates,
+  buildScientificCalculator8Gates,
+} from './example-circuits/gate-calculator';
 import multiplierSource from './example-circuits/8x8-multiplier.json';
 
 export type ExampleId =
   | 'boardLogicGates'
   | 'boardFullAdder'
   | 'adder8Gates'
-  | 'multiplier8Gates';
+  | 'multiplier8Gates'
+  | 'counter8Gates'
+  | 'calculator8Gates'
+  | 'scientificCalculator8Gates'
+  | 'boardAdder4'
+  | 'boardToggleLeds'
+  | 'boardClockCounter5';
 
 export interface SandboxExample {
   readonly id: ExampleId;
   readonly name: { readonly zh: string; readonly en: string };
   readonly summary: { readonly zh: string; readonly en: string };
   /**
-   * 板载示例的默认引脚分配：连接器 id → 实物板引脚（D0–D8 按钮，D9–D13 LED）。
+   * 示例的默认引脚分配：连接器 id → 板卡引脚。板载示例映射到 D0–D8 按钮与
+   * D9–D13 LED；计数器把低 5 位映射到 LED、高 3 位映射到 A0–A2。
    * 载入示例时写入开发板设置，底部「开发板」面板与顶部实物板挂载条共用同一份映射。
    */
   readonly pins?: Readonly<Record<string, string>>;
+  /** 载入示例时写入运行时钟（Hz）；不提供时保留玩家原来的时钟设置。 */
+  readonly clockHz?: number;
   /** 新建一份可以放进沙盒的电路。 */
   build(): Graph;
 }
@@ -77,6 +98,14 @@ export const BASIC_GATE_IDS = [
   'or3',
 ] as const;
 
+const BOARD_LED_PINS = {
+  OUT_D13: '13',
+  OUT_D12: '12',
+  OUT_D11: '11',
+  OUT_D10: '10',
+  OUT_D9: '9',
+} as const;
+
 const BOARD_PINS = {
   IN_0: '0',
   IN_1: '1',
@@ -87,11 +116,15 @@ const BOARD_PINS = {
   IN_6: '6',
   IN_7: '7',
   IN_8: '8',
-  OUT_D13: '13',
-  OUT_D12: '12',
-  OUT_D11: '11',
-  OUT_D10: '10',
-  OUT_D9: '9',
+  ...BOARD_LED_PINS,
+} as const;
+
+/** 全加器只有三个按钮（A、B、Cin），名字与电路里的连接器一致。 */
+const FULL_ADDER_PINS = {
+  IN_A: '0',
+  IN_B: '1',
+  IN_CIN: '2',
+  ...BOARD_LED_PINS,
 } as const;
 
 /**
@@ -222,6 +255,414 @@ function buildAdder8GateLevel(): Graph {
   return b.graph;
 }
 
+/**
+ * 8 位计数器（基础门 + 1 位存储器）：9 个按钮中任意一个的状态变化加一。
+ *
+ * 9 个 `mem1` 保存按钮上一次采样值，`XOR(按钮, 上次)` 检测变化并汇总成
+ * `ANY_CHANGE`；`ALL_HIGH = AND(btn0…btn8)` 保护物理板的上拉空闲态（未按
+ * 全为 1），使物理板上电与松开不计数：按下某键（1→0）时加一、按住不重复；
+ * 虚拟板按钮初始全为 0，每次点击翻转 0/1 都加一。`INCREMENT = ANY_CHANGE
+ * AND NOT ALL_HIGH`，`LOAD = reset OR INCREMENT`。计数位只在 `LOAD=1` 的时钟
+ * 沿采样 `value`：`reset=1` 时 `value=0` 清零，否则是当前值加一；加到 255
+ * 后丢弃最高进位自然回绕到 0。加一逻辑对第 0 位取反，第 1–7 位与低位进位
+ * 异或，第 1–6 位再产生向高位的进位。
+ *
+ * 所有连接器都是 1 位：烧录器只接受 1 位连接器，所以 8 位输出拆成
+ * `OUT_B0`…`OUT_B7`；预设引脚把 9 个按钮放到 D0–D8、低 5 位输出放到
+ * D9–D13、高 3 位输出放到 A0–A2。按钮需要较快采样，示例把运行时钟设为
+ * 100 Hz；`IN_RESET` 不占按钮，默认 0，可在 I/O 面板或引脚卡片手动映射。
+ */
+function buildCounter8GateLevel(): Graph {
+  const b = makeBuilder();
+  b.input('IN_RESET', 1, 80, 16);
+  b.part('not', 288, 16, 'NOT_RESET');
+  b.part('or', 480, 16, 'ALWAYS');
+  b.wire('IN_RESET', 'out', 'NOT_RESET', 'a');
+  b.wire('IN_RESET', 'out', 'ALWAYS', 'a');
+  b.wire('NOT_RESET', 'out', 'ALWAYS', 'b');
+
+  for (let index = 0; index < 9; index += 1) {
+    const y = 160 + index * 96;
+    const button = `IN_BTN${index}`;
+    const previous = `PREV_${index}`;
+    const change = `CHG_${index}`;
+    b.input(button, 1, 80, y);
+    b.part('mem1', 288, y, previous);
+    b.part('xor', 480, y, change);
+    b.wire('ALWAYS', 'out', previous, 'set');
+    b.wire(button, 'out', previous, 'value');
+    b.wire(button, 'out', change, 'a');
+    b.wire(previous, 'out', change, 'b');
+  }
+
+  for (let step = 0; step < 8; step += 1) {
+    const y = 160 + step * 96;
+    const change = `ANY_${step + 1}`;
+    b.part('or', 672, y, change);
+    if (step === 0) {
+      b.wire('CHG_0', 'out', change, 'a');
+      b.wire('CHG_1', 'out', change, 'b');
+    } else {
+      b.wire(`ANY_${step}`, 'out', change, 'a');
+      b.wire(`CHG_${step + 1}`, 'out', change, 'b');
+    }
+  }
+
+  for (let step = 0; step < 8; step += 1) {
+    const y = 160 + step * 96;
+    const allHigh = `ALL_${step + 1}`;
+    b.part('and', 864, y, allHigh);
+    if (step === 0) {
+      b.wire('IN_BTN0', 'out', allHigh, 'a');
+      b.wire('IN_BTN1', 'out', allHigh, 'b');
+    } else {
+      b.wire(`ALL_${step}`, 'out', allHigh, 'a');
+      b.wire(`IN_BTN${step + 1}`, 'out', allHigh, 'b');
+    }
+  }
+  b.part('not', 1056, 832, 'NOT_ALL_HIGH');
+  b.wire('ALL_8', 'out', 'NOT_ALL_HIGH', 'a');
+  b.part('and', 1056, 928, 'INCREMENT');
+  b.wire('ANY_8', 'out', 'INCREMENT', 'a');
+  b.wire('NOT_ALL_HIGH', 'out', 'INCREMENT', 'b');
+
+  b.part('or', 1248, 928, 'LOAD');
+  b.wire('IN_RESET', 'out', 'LOAD', 'a');
+  b.wire('INCREMENT', 'out', 'LOAD', 'b');
+
+  for (let bit = 0; bit < 8; bit += 1) {
+    const x = 1520 + bit * 288;
+    const ff = `FF_${bit}`;
+    const next = bit === 0 ? 'NOT_Q0' : `XOR_${bit}`;
+    const value = `VAL_${bit}`;
+    const out = `OUT_B${bit}`;
+
+    b.part('mem1', x, 64, ff);
+    if (bit === 0) b.part('not', x + 160, 64, next);
+    else b.part('xor', x + 160, 64, next);
+    b.part('and', x + 160, 176, value);
+    b.part('level_output', x + 160, 384, out);
+
+    b.wire('LOAD', 'out', ff, 'set');
+    b.wire('NOT_RESET', 'out', value, 'b');
+    b.wire(value, 'out', ff, 'value');
+    b.wire(ff, 'out', out, 'in');
+    b.wire(ff, 'out', next, 'a');
+    b.wire(next, 'out', value, 'a');
+
+    if (bit === 0) continue;
+    const carryIn = bit === 1 ? 'FF_0' : `CARRY_${bit - 1}`;
+    b.wire(carryIn, 'out', next, 'b');
+    if (bit <= 6) {
+      const carry = `CARRY_${bit}`;
+      b.part('and', x + 160, 288, carry);
+      b.wire(ff, 'out', carry, 'a');
+      b.wire(carryIn, 'out', carry, 'b');
+    }
+  }
+  return b.graph;
+}
+
+const ADDER4_PINS = {
+  IN_A0: '0',
+  IN_A1: '1',
+  IN_A2: '2',
+  IN_A3: '3',
+  IN_B0: '4',
+  IN_B1: '5',
+  IN_B2: '6',
+  IN_B3: '7',
+  IN_CIN: '8',
+  OUT_S0: '9',
+  OUT_S1: '10',
+  OUT_S2: '11',
+  OUT_S3: '12',
+  OUT_COUT: '13',
+} as const;
+
+const TOGGLE_LED_PINS = {
+  IN_BTN0: '0',
+  IN_BTN1: '1',
+  IN_BTN2: '2',
+  IN_BTN3: '3',
+  IN_BTN4: '4',
+  IN_RST: '8',
+  OUT_Q0: '9',
+  OUT_Q1: '10',
+  OUT_Q2: '11',
+  OUT_Q3: '12',
+  OUT_Q4: '13',
+} as const;
+
+const CLOCK_COUNTER_PINS = {
+  OUT_Q0: '9',
+  OUT_Q1: '10',
+  OUT_Q2: '11',
+  OUT_Q3: '12',
+  OUT_Q4: '13',
+} as const;
+
+const COUNTER_PINS = {
+  IN_BTN0: '0',
+  IN_BTN1: '1',
+  IN_BTN2: '2',
+  IN_BTN3: '3',
+  IN_BTN4: '4',
+  IN_BTN5: '5',
+  IN_BTN6: '6',
+  IN_BTN7: '7',
+  IN_BTN8: '8',
+  OUT_B0: '9',
+  OUT_B1: '10',
+  OUT_B2: '11',
+  OUT_B3: '12',
+  OUT_B4: '13',
+  OUT_B5: 'A0',
+  OUT_B6: 'A1',
+  OUT_B7: 'A2',
+} as const;
+
+/** 五个门的全加器单元：2 XOR + 2 AND + 1 OR。 */
+function addFullAdder(
+  b: Builder,
+  prefix: string,
+  aInst: string,
+  bInst: string,
+  cinInst: string,
+  x: number,
+  y: number,
+): { readonly sum: string; readonly cout: string } {
+  const s1 = `${prefix}_XOR1`;
+  const a1 = `${prefix}_AND1`;
+  const sum = `${prefix}_XOR2`;
+  const a2 = `${prefix}_AND2`;
+  const cout = `${prefix}_OR1`;
+  b.part('xor', x, y, s1);
+  b.part('and', x, y + 104, a1);
+  b.part('xor', x, y + 208, sum);
+  b.part('and', x, y + 312, a2);
+  b.part('or', x, y + 416, cout);
+  b.wire(aInst, 'out', s1, 'a');
+  b.wire(bInst, 'out', s1, 'b');
+  b.wire(aInst, 'out', a1, 'a');
+  b.wire(bInst, 'out', a1, 'b');
+  b.wire(s1, 'out', sum, 'a');
+  b.wire(cinInst, 'out', sum, 'b');
+  b.wire(s1, 'out', a2, 'a');
+  b.wire(cinInst, 'out', a2, 'b');
+  b.wire(a1, 'out', cout, 'a');
+  b.wire(a2, 'out', cout, 'b');
+  return { sum, cout };
+}
+
+/**
+ * 板载 4 位加法器：9 个按钮 = A[4] + B[4] + Cin，5 颗 LED 显示 5 位和。
+ *
+ * 按钮不是直接电平，而是先经过与计数器同款的边沿采样变成状态位：虚拟板每次
+ * 点击翻转、物理板每次按下翻转且松开因全高保护被忽略，因此两端初始都为 0，
+ * 按一下就是置 1/清 0。四个 5 门全加器只用基础门搭成。
+ */
+function buildBoardAdder4(): Graph {
+  const b = makeBuilder();
+  b.input('IN_RESET', 1, 80, 48);
+  b.part('not', 248, 48, 'NOT_RESET');
+  b.part('or', 416, 48, 'ALWAYS');
+  b.wire('IN_RESET', 'out', 'NOT_RESET', 'a');
+  b.wire('IN_RESET', 'out', 'ALWAYS', 'a');
+  b.wire('NOT_RESET', 'out', 'ALWAYS', 'b');
+
+  const raw = [
+    'IN_A0',
+    'IN_A1',
+    'IN_A2',
+    'IN_A3',
+    'IN_B0',
+    'IN_B1',
+    'IN_B2',
+    'IN_B3',
+    'IN_CIN',
+  ];
+  for (let index = 0; index < raw.length; index += 1) {
+    const y = 160 + index * 96;
+    const id = raw[index]!;
+    const previous = `PREV_${index}`;
+    const change = `CHG_${index}`;
+    const toggle = `TOGGLE_${index}`;
+    const state = `BIT_${index}`;
+    const notState = `NOT_BIT_${index}`;
+    const value = `VAL_${index}`;
+    const set = `SET_${index}`;
+    b.input(id, 1, 80, y);
+    b.part('mem1', 248, y, previous);
+    b.part('xor', 416, y, change);
+    b.part('and', 584, y, toggle);
+    b.part('mem1', 752, y, state);
+    b.part('not', 904, y, notState);
+    b.part('and', 1064, y, value);
+    b.part('or', 1224, y, set);
+
+    b.wire('ALWAYS', 'out', previous, 'set');
+    b.wire(id, 'out', previous, 'value');
+    b.wire(id, 'out', change, 'a');
+    b.wire(previous, 'out', change, 'b');
+    b.wire(change, 'out', toggle, 'a');
+    b.wire('NOT_ALL_HIGH', 'out', toggle, 'b');
+    b.wire(state, 'out', notState, 'a');
+    b.wire(notState, 'out', value, 'a');
+    b.wire('NOT_RESET', 'out', value, 'b');
+    b.wire(value, 'out', state, 'value');
+    b.wire(toggle, 'out', set, 'a');
+    b.wire('IN_RESET', 'out', set, 'b');
+    b.wire(set, 'out', state, 'set');
+  }
+
+  for (let step = 0; step < 8; step += 1) {
+    const allHigh = `ALL_${step + 1}`;
+    b.part('and', 1400, 160 + step * 96, allHigh);
+    if (step === 0) {
+      b.wire(raw[0]!, 'out', allHigh, 'a');
+      b.wire(raw[1]!, 'out', allHigh, 'b');
+    } else {
+      b.wire(`ALL_${step}`, 'out', allHigh, 'a');
+      b.wire(raw[step + 1]!, 'out', allHigh, 'b');
+    }
+  }
+  b.part('not', 1552, 832, 'NOT_ALL_HIGH');
+  b.wire('ALL_8', 'out', 'NOT_ALL_HIGH', 'a');
+
+  let carry = 'BIT_8';
+  for (let bit = 0; bit < 4; bit += 1) {
+    const fa = addFullAdder(b, `FA${bit}`, `BIT_${bit}`, `BIT_${bit + 4}`, carry, 1760 + bit * 144, 160);
+    b.output(`OUT_S${bit}`, 1, 2400, 160 + bit * 112);
+    b.wire(fa.sum, 'out', `OUT_S${bit}`, 'in');
+    carry = fa.cout;
+  }
+  b.output('OUT_COUT', 1, 2400, 624);
+  b.wire(carry, 'out', 'OUT_COUT', 'in');
+  return b.graph;
+}
+
+/**
+ * 板载按键翻转灯：按钮 0–4 各自翻转一颗 LED（Q0..Q4），按钮 8 全部清零。
+ * 6 个按钮同样经过边沿采样与物理板全高保护，虚拟和实物两端都是“按一下翻转”。
+ */
+function buildBoardToggleLeds(): Graph {
+  const b = makeBuilder();
+  b.part('not', 80, 48, 'NOT_PROBE');
+  b.part('or', 248, 48, 'ALWAYS');
+  b.wire('IN_BTN0', 'out', 'NOT_PROBE', 'a');
+  b.wire('IN_BTN0', 'out', 'ALWAYS', 'a');
+  b.wire('NOT_PROBE', 'out', 'ALWAYS', 'b');
+
+  const raw = ['IN_BTN0', 'IN_BTN1', 'IN_BTN2', 'IN_BTN3', 'IN_BTN4', 'IN_RST'];
+  for (let index = 0; index < raw.length; index += 1) {
+    const y = 160 + index * 96;
+    const id = raw[index]!;
+    const previous = `PREV_${index}`;
+    const change = `CHG_${index}`;
+    const toggle = `TOGGLE_${index}`;
+    b.input(id, 1, 80, y);
+    b.part('mem1', 248, y, previous);
+    b.part('xor', 416, y, change);
+    b.part('and', 584, y, toggle);
+    b.wire('ALWAYS', 'out', previous, 'set');
+    b.wire(id, 'out', previous, 'value');
+    b.wire(id, 'out', change, 'a');
+    b.wire(previous, 'out', change, 'b');
+    b.wire(change, 'out', toggle, 'a');
+    b.wire('NOT_ALL_HIGH', 'out', toggle, 'b');
+  }
+
+  for (let step = 0; step < 5; step += 1) {
+    const allHigh = `ALL_${step + 1}`;
+    b.part('and', 1400, 160 + step * 96, allHigh);
+    if (step === 0) {
+      b.wire(raw[0]!, 'out', allHigh, 'a');
+      b.wire(raw[1]!, 'out', allHigh, 'b');
+    } else {
+      b.wire(`ALL_${step}`, 'out', allHigh, 'a');
+      b.wire(raw[step + 1]!, 'out', allHigh, 'b');
+    }
+  }
+  b.part('not', 1552, 544, 'NOT_ALL_HIGH');
+  b.wire('ALL_5', 'out', 'NOT_ALL_HIGH', 'a');
+  b.part('not', 1400, 640, 'NOT_RESET_EVENT');
+  b.wire('TOGGLE_5', 'out', 'NOT_RESET_EVENT', 'a');
+
+  for (let bit = 0; bit < 5; bit += 1) {
+    const y = 160 + bit * 96;
+    const state = `Q_${bit}`;
+    const notState = `NOT_Q_${bit}`;
+    const value = `VAL_${bit}`;
+    const set = `SET_${bit}`;
+    b.part('mem1', 752, y, state);
+    b.part('not', 904, y, notState);
+    b.part('and', 1064, y, value);
+    b.part('or', 1224, y, set);
+    b.wire(state, 'out', notState, 'a');
+    b.wire(notState, 'out', value, 'a');
+    b.wire('NOT_RESET_EVENT', 'out', value, 'b');
+    b.wire(value, 'out', state, 'value');
+    b.wire(`TOGGLE_${bit}`, 'out', set, 'a');
+    b.wire('TOGGLE_5', 'out', set, 'b');
+    b.wire(set, 'out', state, 'set');
+    b.output(`OUT_Q${bit}`, 1, 2400, y);
+    b.wire(state, 'out', `OUT_Q${bit}`, 'in');
+  }
+  return b.graph;
+}
+
+/**
+ * 板载 5 位时钟秒表：板载时钟每拍加一，5 颗 LED 以二进制显示 0–31 并回绕。
+ * 纯基础门 + 5 个 mem1；`IN_RESET` 同步清零（不占按钮）。
+ */
+function buildBoardClockCounter5(): Graph {
+  const b = makeBuilder();
+  b.input('IN_RESET', 1, 80, 48);
+  b.part('not', 248, 48, 'NOT_RESET');
+  b.part('or', 416, 48, 'ALWAYS');
+  b.wire('IN_RESET', 'out', 'NOT_RESET', 'a');
+  b.wire('IN_RESET', 'out', 'ALWAYS', 'a');
+  b.wire('NOT_RESET', 'out', 'ALWAYS', 'b');
+
+  b.part('mem1', 752, 160, 'Q_0');
+  b.part('not', 928, 160, 'NOT_Q0');
+  b.wire('ALWAYS', 'out', 'Q_0', 'set');
+  b.wire('Q_0', 'out', 'NOT_Q0', 'a');
+
+  let carry = 'Q_0';
+  const next: string[] = ['NOT_Q0'];
+  for (let bit = 1; bit < 5; bit += 1) {
+    const y = 160 + bit * 96;
+    const id = `Q_${bit}`;
+    const xor = `XOR_${bit}`;
+    b.part('mem1', 752, y, id);
+    b.part('xor', 928, y, xor);
+    b.wire('ALWAYS', 'out', id, 'set');
+    b.wire(id, 'out', xor, 'a');
+    b.wire(carry, 'out', xor, 'b');
+    next.push(xor);
+    if (bit <= 3) {
+      const carryGate = `CARRY_${bit}`;
+      b.part('and', 1088, y, carryGate);
+      b.wire(id, 'out', carryGate, 'a');
+      b.wire(carry, 'out', carryGate, 'b');
+      carry = carryGate;
+    }
+  }
+  for (let bit = 0; bit < 5; bit += 1) {
+    const y = 160 + bit * 96;
+    const value = `VAL_${bit}`;
+    b.part('and', 1248, y, value);
+    b.wire(next[bit]!, 'out', value, 'a');
+    b.wire('NOT_RESET', 'out', value, 'b');
+    b.wire(value, 'out', `Q_${bit}`, 'value');
+    b.output(`OUT_Q${bit}`, 1, 1440, y);
+    b.wire(`Q_${bit}`, 'out', `OUT_Q${bit}`, 'in');
+  }
+  return b.graph;
+}
+
 interface RawGraph {
   readonly instances: readonly Instance[];
   readonly wires: readonly Wire[];
@@ -267,7 +708,7 @@ export const SANDBOX_EXAMPLES: readonly SandboxExample[] = [
       zh: '按钮 0/1/2 = A/B/Cin → 5 个基础门展开 → LED 显示 A、B、Cin、Cout、Sum',
       en: 'Buttons 0/1/2 = A/B/Cin → five basic gates → LEDs show A, B, Cin, Cout, Sum',
     },
-    pins: BOARD_PINS,
+    pins: FULL_ADDER_PINS,
     build: buildBoardFullAdder,
   },
   {
@@ -287,6 +728,68 @@ export const SANDBOX_EXAMPLES: readonly SandboxExample[] = [
       en: '8-bit × 8-bit → 16-bit, 320 basic AND/XOR/OR gates in an orderly array',
     },
     build: buildMultiplier8GateLevel,
+  },
+  {
+    id: 'counter8Gates',
+    name: { zh: '8 位计数器（基础门）', en: '8-Bit Counter (Basic Gates)' },
+    summary: {
+      zh: '9 个按钮（D0–D8）任意按下加一、reset 清零、255→0 回绕；17 个 1 位存储器 + 52 个基础门，可烧录到 Uno，低 5 位在 D9–D13，高 3 位在 A0–A2',
+      en: 'Any of 9 buttons (D0–D8) adds one; reset clears; wraps 255→0; 17 one-bit memories + 52 basic gates, flashable to Uno with bits 0–4 on D9–D13 and bits 5–7 on A0–A2',
+    },
+    pins: COUNTER_PINS,
+    clockHz: 100,
+    build: buildCounter8GateLevel,
+  },
+  {
+    id: 'calculator8Gates',
+    name: { zh: '8 位四则计算器（基础门）', en: '8-Bit Four-Function Calculator (Basic Gates)' },
+    summary: {
+      zh: '两个 8 位输入 A、B + “+ − × ÷ =”按钮 → 16 位结果；全部算术只用基础门搭出（含 320 门乘法阵列与 8 级恢复余数除法），不用 add8 / mul8 / div8',
+      en: 'Two 8-bit inputs A, B + “+ − × ÷ =” buttons → 16-bit result; all arithmetic built from basic gates (320-gate multiplier array + 8-stage restoring divider), no add8 / mul8 / div8',
+    },
+    build: buildCalculator8Gates,
+  },
+  {
+    id: 'scientificCalculator8Gates',
+    name: { zh: '8 位科学计算器（基础门）', en: '8-Bit Scientific Calculator (Basic Gates)' },
+    summary: {
+      zh: '两个 8 位输入 + “+ − × ÷ % x² √ =”按钮 → 16 位结果；取余复用除法器余数、平方复用乘法阵列、开方为 4 级恢复余数法，全部基础门实现',
+      en: 'Two 8-bit inputs + “+ − × ÷ % x² √ =” buttons → 16-bit result; remainder reuses divider, square reuses multiplier array, square root is a 4-stage restoring circuit, all basic gates',
+    },
+    build: buildScientificCalculator8Gates,
+  },
+  {
+    id: 'boardAdder4',
+    name: { zh: '板载 4 位加法器', en: 'Board 4-Bit Adder' },
+    summary: {
+      zh: '9 个按钮 = A[4] + B[4] + Cin，5 颗 LED 显示 5 位和；按一下按钮翻转对应位，四个完整全加器全部用基础门搭成，可烧录到 Uno',
+      en: '9 buttons = A[4] + B[4] + Cin, 5 LEDs show the 5-bit sum; pressing a button toggles its bit; four full adders built from basic gates, flashable to Uno',
+    },
+    pins: ADDER4_PINS,
+    clockHz: 100,
+    build: buildBoardAdder4,
+  },
+  {
+    id: 'boardToggleLeds',
+    name: { zh: '板载按键翻转灯', en: 'Board Button Toggle LEDs' },
+    summary: {
+      zh: '按钮 0–4 各自翻转一颗 LED，按钮 8 全部清零；边沿检测 + 基础门 + mem1，虚拟点击与实物按下行为一致，可烧录',
+      en: 'Buttons 0–4 each toggle one LED; button 8 clears all; edge detection + basic gates + mem1, same press behaviour on virtual and physical boards, flashable',
+    },
+    pins: TOGGLE_LED_PINS,
+    clockHz: 100,
+    build: buildBoardToggleLeds,
+  },
+  {
+    id: 'boardClockCounter5',
+    name: { zh: '板载 5 位时钟秒表', en: 'Board 5-Bit Clock Stopwatch' },
+    summary: {
+      zh: '板载 1 Hz 时钟自动加一，5 颗 LED 以二进制显示 0–31 并回绕；5 个 mem1 + 15 个基础门，可烧录后脱离电脑独立运行',
+      en: 'On-board 1 Hz clock counts up automatically; 5 LEDs show 0–31 in binary and wrap; 5 mem1 + 15 basic gates, runs standalone after flashing',
+    },
+    pins: CLOCK_COUNTER_PINS,
+    clockHz: 1,
+    build: buildBoardClockCounter5,
   },
 ];
 

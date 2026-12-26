@@ -1054,8 +1054,8 @@ function drawInstance(
   } else {
     // 写丝印而不是名字：元件托盘里叫“与非门”的东西，画板上印 `NAND`。
     // 两套词汇表为何分开，见 `markings.ts`。
-    const label = partCodeOf(def);
-    const size = Math.max(10, Math.min(16, 15 * camera.zoom));
+    const label = inst.label ?? partCodeOf(def);
+    const size = Math.max(10, Math.min(18, (inst.label !== undefined ? 18 : 15) * camera.zoom));
     const centre = LABEL_CENTRE[gate.shape];
     outlinedText(
       ctx,

@@ -10,7 +10,7 @@ import { CommandStack } from './app/commands';
 import { grade } from './levels/grader';
 import { loadProgress, saveProgress } from './persist/storage';
 import { applyGrade, offeredDefsFor, resumePointOf, type Progress } from './app/progress';
-import { nudgedInput } from './app/inputs';
+import { clickButtonPatch, nudgedInput } from './app/inputs';
 import { composeRegistry, libraryClosure, libraryIds, referencedComponents } from './levels/blueprints';
 import { mountBlueprintPanel } from './ui/blueprint';
 import { applyWrap, planWrap, type WrapPlan } from './levels/wrap';
@@ -35,7 +35,7 @@ import { narrativeFor } from './ui/narrative';
 import { renderBoard, type BoardView } from './ui/board/render';
 import { attachBoardInput, deleteSelection, levelIoPlacement } from './ui/board/interact';
 import { createDisplay, type DisplaySimulation, type SignalSnapshot } from './ui/board/signals';
-import { instanceRect, screenToWorld, type Point } from './ui/board/view';
+import { MIN_ZOOM, clampZoom, instanceRect, screenToWorld, type Point } from './ui/board/view';
 import { levelExpectsProgram, playerProgramFormat, testCases, type TestPlan } from './levels/checks';
 import { createProgramRun, type ProgramRun } from './levels/run';
 import { mountIde } from './ui/ide';
@@ -840,7 +840,7 @@ if (app) {
       fitView();
       return;
     }
-    const zoom = Math.min(4, Math.max(0.25, camera.zoom * factor));
+    const zoom = clampZoom(camera.zoom * factor);
     // 缩放时钉住画板中心下的世界点，避免缩放把电路甩出屏幕。
     const middle = { x: canvas.clientWidth / 2, y: canvas.clientHeight / 2 };
     const before = screenToWorld(camera, middle);
@@ -876,7 +876,7 @@ if (app) {
     const zoom = Math.min(
       2,
       Math.max(
-        0.25,
+        MIN_ZOOM,
         Math.min(
           (w - pad * 2) / Math.max(1, maxX - minX),
           (h - pad * 2) / Math.max(1, maxY - minY),
@@ -1506,9 +1506,9 @@ if (app) {
     const example = exampleById(id);
     if (example === null) return;
     openLevel(SANDBOX_ID);
-    // 板载示例自带引脚映射：先写入共享设置，随后 store 更新时实物板挂载条与
-    // 底部「开发板」面板都会立刻按同一份映射显示；8 位示例不挂板，清空旧映射。
-    setFlashPins(example.pins ?? {});
+    // 示例可自带引脚映射与运行时钟：先写入共享设置，随后 store 更新时实物板挂载条与
+    // 底部「开发板」面板都会立刻按同一份映射显示；没有 pins 的示例会清空旧映射。
+    setFlashPins(example.pins ?? {}, example.clockHz);
     applyImportedFile(serializeCircuit(example.build(), []));
     store.set({
       status: {
@@ -1628,6 +1628,12 @@ if (app) {
     rate: () => RATES[rateIndex]!.label,
     tick: () => snapshot?.tick ?? 0,
     onToggleBit: (pinId, bit) => {
+      const state = store.get();
+      const groupPatch = clickButtonPatch(state.graph, pinId);
+      if (groupPatch !== null) {
+        driveTo({ ...vector, ...groupPatch });
+        return;
+      }
       driveTo({ ...vector, [pinId]: (vector[pinId] ?? 0) ^ (1 << bit) });
     },
     onCycleRate: () => {
@@ -1976,6 +1982,11 @@ if (app) {
    */
   const onPickInstance = (instId: string): void => {
     const state = store.get();
+    const groupPatch = clickButtonPatch(state.graph, instId);
+    if (groupPatch !== null) {
+      driveTo({ ...vector, ...groupPatch });
+      return;
+    }
     const nudged = nudgedInput(
       boardPins(state.level, state.graph, state.registry),
       instId,

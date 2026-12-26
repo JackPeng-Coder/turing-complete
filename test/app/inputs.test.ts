@@ -13,7 +13,8 @@
  * tested against one table rather than one of them being "covered by the browser".
  */
 import { describe, expect, it } from 'vitest';
-import { nudgedInput } from '../../src/app/inputs';
+import { clickButtonPatch, nudgedInput } from '../../src/app/inputs';
+import { addInstance, emptyGraph } from '../../src/core/graph';
 import type { BoardPins } from '../../src/levels/sandbox';
 
 const levelPins: BoardPins = {
@@ -58,5 +59,18 @@ describe('a click nudges an input pin', () => {
     expect(nudgedInput(sandboxPins, 'OUT_1', {})).toBeNull();
     // A connector name that is not on this board's pin list.
     expect(nudgedInput(sandboxPins, 'IN_9', {})).toBeNull();
+  });
+
+  it('sets a grouped button to 1 and clears its siblings; ungrouped buttons have no patch', () => {
+    const graph = emptyGraph('sandbox');
+    const add = addInstance(graph, 'button', 0, 0, 'BTN_ADD');
+    add.params.group = 1;
+    const sub = addInstance(graph, 'button', 0, 80, 'BTN_SUB');
+    sub.params.group = 1;
+    addInstance(graph, 'button', 0, 160, 'BTN_EQ');
+    expect(clickButtonPatch(graph, 'BTN_ADD')).toEqual({ BTN_ADD: 1, BTN_SUB: 0 });
+    expect(clickButtonPatch(graph, 'BTN_SUB')).toEqual({ BTN_ADD: 0, BTN_SUB: 1 });
+    expect(clickButtonPatch(graph, 'BTN_EQ')).toBeNull();
+    expect(clickButtonPatch(graph, 'missing')).toBeNull();
   });
 });

@@ -165,6 +165,7 @@ function cloneInstances(raw: readonly unknown[]): Instance[] {
       y: typeof inst.y === 'number' ? inst.y : 0,
       rot: (inst.rot ?? 0) as Instance['rot'],
       params: typeof inst.params === 'object' && inst.params !== null ? { ...inst.params } : {},
+      ...(typeof inst.label === 'string' && inst.label !== '' ? { label: inst.label } : {}),
     });
   }
   return out;

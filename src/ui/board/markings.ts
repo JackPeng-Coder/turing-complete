@@ -35,7 +35,8 @@ const MARKING: Readonly<Record<string, string>> = {
   or3: 'OR3',
   full_adder: 'FA',
 
-  // -- 关卡接线
+  // -- 交互与关卡接线
+  button: 'BTN',
   level_input: 'IN',
   level_output: 'OUT',
 

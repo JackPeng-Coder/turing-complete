@@ -20,7 +20,7 @@ import type { LevelSpec } from '../../levels/spec';
 import { isSandbox } from '../../levels/sandbox';
 import { INSTANCE_HEIGHT } from '../theme';
 import { placementAt, instanceRect } from './geometry';
-import { hitTest, screenToWorld, snap, type Point } from './view';
+import { clampZoom, hitTest, screenToWorld, snap, type Point } from './view';
 
 /** 画板输入层的回调选项：由应用层实现，画板只在正确的时机调用。 */
 export interface BoardInputOptions {
@@ -530,7 +530,7 @@ export function attachBoardInput(  canvas: HTMLCanvasElement,
     event.preventDefault();
     const camera = store.get().camera;
     const before = screenToWorld(camera, localPoint(event));
-    const zoom = Math.min(4, Math.max(0.25, camera.zoom * (event.deltaY < 0 ? 1.1 : 1 / 1.1)));
+    const zoom = clampZoom(camera.zoom * (event.deltaY < 0 ? 1.1 : 1 / 1.1));
     const next = { ...camera, zoom };
     const after = screenToWorld(next, localPoint(event));
     // 缩放时让光标下的世界点保持钉在原地。

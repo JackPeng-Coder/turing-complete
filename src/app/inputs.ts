@@ -1,3 +1,4 @@
+import type { Graph } from '../core/graph';
 import type { BoardPins } from '../levels/sandbox';
 
 /**
@@ -28,4 +29,26 @@ export function nudgedInput(
   const max = pin.width >= 31 ? Number.MAX_SAFE_INTEGER : 2 ** pin.width - 1;
   const current = vector[pin.id] ?? 0;
   return { pinId: pin.id, value: current >= max ? 0 : current + 1 };
+}
+
+/**
+ * 同组按钮的互斥选择：点击组内一个按钮把它置 1，其余同组按钮归 0。
+ * 返回一组要合并进输入向量的补丁；不是按钮或没有 group（0/undefined）时返回 null，
+ * 交给普通拨动逻辑处理。
+ */
+export function clickButtonPatch(
+  graph: Graph,
+  instanceId: string,
+): Record<string, number> | null {
+  const clicked = graph.instances.find((inst) => inst.id === instanceId);
+  if (clicked === undefined || clicked.def !== 'button') return null;
+  const group = clicked.params.group;
+  if (group === undefined || !(group > 0)) return null;
+  const patch: Record<string, number> = {};
+  for (const inst of graph.instances) {
+    if (inst.def === 'button' && inst.params.group === group) {
+      patch[inst.id] = inst.id === instanceId ? 1 : 0;
+    }
+  }
+  return patch;
 }

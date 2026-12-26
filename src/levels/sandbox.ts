@@ -100,7 +100,7 @@ export function sandboxPins(graph: Graph, registry: Registry): BoardPins {
   for (const inst of graph.instances) {
     if (!registry.has(inst.def)) continue;
     const def = registry.get(inst.def);
-    if (inst.def === 'level_input') {
+    if (inst.def === 'level_input' || inst.def === 'button') {
       inputs.push({ id: inst.id, width: widthOf(inst.params.width, def.outputs[0]?.width) });
     } else if (inst.def === 'level_output') {
       outputs.push({ id: inst.id, width: widthOf(inst.params.width, def.inputs[0]?.width) });

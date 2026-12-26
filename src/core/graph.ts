@@ -23,6 +23,8 @@ export interface Instance {
   rot: 0 | 1 | 2 | 3;
   /** 每个实例的调参项（目前只有位宽 width）；基础门保持空对象。 */
   readonly params: Record<string, number>;
+  /** 可选显示标签（例如按钮上的运算符符号）；只影响画板文字，不参与逻辑。 */
+  label?: string;
 }
 
 /** 导线的一端：一个实例 id 加上该实例上的一个引脚 id。 */

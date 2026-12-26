@@ -132,7 +132,7 @@ export function mountPalette(
 /** 每个分类贡献的标题，沿用通行的词汇。 */
 const CATEGORY_LABEL: Record<ComponentCategory, string> = {
   logic1: '布尔',
-  io: '常量',
+  io: '常量与按钮',
   memory1: '存储',
   wide: '整型',
   cpu: '处理器',

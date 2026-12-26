@@ -80,8 +80,14 @@ export function subscribeFlashPrefs(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-/** 整体替换引脚映射，其余设置保持不变。示例载入时用它挂上实物板默认接线。 */
-export function setFlashPins(pins: Readonly<Record<string, string>>): void {
+/**
+ * 整体替换引脚映射，其余设置保持不变；传入 `clockHz` 时一并覆盖运行时钟。
+ * 示例载入时用它挂上默认接线，并在需要时切到示例的运行时钟。
+ */
+export function setFlashPins(
+  pins: Readonly<Record<string, string>>,
+  clockHz?: number,
+): void {
   const previous = loadFlashPrefs();
   const clean: Record<string, string> = {};
   for (const [id, value] of Object.entries(pins)) {
@@ -89,6 +95,7 @@ export function setFlashPins(pins: Readonly<Record<string, string>>): void {
   }
   saveFlashPrefs({
     ...previous,
+    ...(clockHz === undefined ? {} : { clockHz }),
     pins: clean,
   });
 }

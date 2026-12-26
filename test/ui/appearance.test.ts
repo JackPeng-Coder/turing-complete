@@ -299,6 +299,9 @@ describe('the silhouette a part is previewed and placed in', () => {
  * `FULL_ADDER` across a box, or `8 位算术右移` across a shield.
  */
 describe('part markings', () => {
+  it('gives the button a marking', () => {
+    expect(partCodeOf(registry.get('button'))).toBe('BTN');
+  });
   it('marks every registered part with a short uppercase legend', () => {
     for (const def of registry.all()) {
       expect(partCodeOf(def), `${def.id} has no marking of its own`).toMatch(/^[A-Z0-9]{1,6}$/);

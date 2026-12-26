@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { createStore, type AppState, type Store } from '../../src/app/store';
 import { emptyProgress } from '../../src/app/progress';
 import { createRegistry } from '../../src/core/registry';
@@ -65,6 +65,12 @@ function passStore(width: number): { store: Store<AppState>; graph: Graph } {
   return { store: storeOf(graph), graph };
 }
 
+const mountedPanels: FlashPanel[] = [];
+
+afterEach(() => {
+  for (const panel of mountedPanels.splice(0)) panel.destroy();
+});
+
 /** Mount the panel and open its tab, the way the workbench does. */
 function mount(
   store: Store<AppState>,
@@ -75,6 +81,7 @@ function mount(
   globalThis.localStorage?.clear();
   const root = document.createElement('div');
   const panel = mountFlashPanel(root, store, options);
+  mountedPanels.push(panel);
   panel.reveal();
   return { root, panel };
 }

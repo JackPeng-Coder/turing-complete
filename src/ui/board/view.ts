@@ -20,6 +20,15 @@ import { planRoutes } from './routes';
 export type { Point, Camera };
 export { instanceRect, pinPosition, placementAt, snap };
 
+/** 画布缩放边界。大电路需要缩到 0.02 才能一屏看全，放大仍保留原有上限。 */
+export const MIN_ZOOM = 0.02;
+export const MAX_ZOOM = 4;
+
+/** 把所有缩放请求夹进 [MIN_ZOOM, MAX_ZOOM]；滚轮、按钮与适应视图共用。 */
+export function clampZoom(zoom: number): number {
+  return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
+}
+
 /**
  * 世界坐标 → 屏幕坐标。
  *

@@ -12,7 +12,15 @@ import { saveFlashPrefs } from '../../src/flash/prefs';
 
 const registry = createRegistry(BASE_DEFS);
 
-function sandboxStore(exampleId: 'boardLogicGates' | 'boardFullAdder'): Store<AppState> {
+type MountExampleId =
+  | 'boardLogicGates'
+  | 'boardFullAdder'
+  | 'counter8Gates'
+  | 'boardAdder4'
+  | 'boardToggleLeds'
+  | 'boardClockCounter5';
+
+function sandboxStore(exampleId: MountExampleId): Store<AppState> {
   const example = exampleById(exampleId)!;
   return createStore<AppState>({
     level: SANDBOX_LEVEL,
@@ -98,7 +106,7 @@ describe('mountBoardMount', () => {
 
   it('shows the 9 keys and 5 LEDs, toggles inputs, reflects outputs and reacts to pin map updates', () => {
     const example = exampleById('boardLogicGates')!;
-    saveFlashPrefs({ pins: example.pins });
+    saveFlashPrefs({ pins: example.pins ?? {} });
     const store = sandboxStore('boardLogicGates');
     let vector: Record<string, number> = {};
     let outputs: Record<string, number> | null = {
@@ -155,9 +163,76 @@ describe('mountBoardMount', () => {
     expect(openFlash).toHaveBeenCalledTimes(1);
   });
 
+  it('shows counter8Gates nine mapped buttons and low five bits on D9–D13', () => {
+    const example = exampleById('counter8Gates')!;
+    saveFlashPrefs({ pins: example.pins ?? {} });
+    const store = sandboxStore('counter8Gates');
+    panel = mountBoardMount(root, store, {
+      vector: () => ({}),
+      outputs: () => ({
+        OUT_B0: 1,
+        OUT_B1: 0,
+        OUT_B2: 1,
+        OUT_B3: 0,
+        OUT_B4: 1,
+        OUT_B5: 1,
+        OUT_B6: 1,
+        OUT_B7: 1,
+      }),
+      onToggle: () => {},
+      onOpenFlash: () => {},
+    });
+    expect(root.hidden).toBe(false);
+    const keys = [...root.querySelectorAll<HTMLButtonElement>('.board-mount-key')];
+    expect(keys.every((key) => !key.disabled)).toBe(true);
+    expect(keys.map((key) => key.dataset.connector)).toEqual([
+      'IN_BTN0',
+      'IN_BTN1',
+      'IN_BTN2',
+      'IN_BTN3',
+      'IN_BTN4',
+      'IN_BTN5',
+      'IN_BTN6',
+      'IN_BTN7',
+      'IN_BTN8',
+    ]);
+    const leds = [...root.querySelectorAll<HTMLDivElement>('.board-mount-led')];
+    expect(leds.map((led) => led.dataset.led)).toEqual(['13', '12', '11', '10', '9']);
+    expect(leds.map((led) => led.classList.contains('board-mount-led--on'))).toEqual([
+      true,
+      false,
+      true,
+      false,
+      true,
+    ]);
+  });
+
+  it('maps the new board examples to enabled buttons and five LEDs', () => {
+    const check = (id: MountExampleId, enabled: number): void => {
+      const example = exampleById(id)!;
+      saveFlashPrefs({ pins: example.pins ?? {} });
+      const store = sandboxStore(id);
+      panel?.destroy();
+      root.replaceChildren();
+      panel = mountBoardMount(root, store, {
+        vector: () => ({}),
+        outputs: () => ({}),
+        onToggle: () => {},
+        onOpenFlash: () => {},
+      });
+      expect(root.hidden, id).toBe(false);
+      const keys = [...root.querySelectorAll<HTMLButtonElement>('.board-mount-key')];
+      expect(keys.filter((key) => !key.disabled).length, id).toBe(enabled);
+      expect(root.querySelectorAll('.board-mount-led'), id).toHaveLength(5);
+    };
+    check('boardAdder4', 9);
+    check('boardToggleLeds', 6);
+    check('boardClockCounter5', 0);
+  });
+
   it('disables keys without a connector and hides outside the sandbox', () => {
     const example = exampleById('boardFullAdder')!;
-    saveFlashPrefs({ pins: example.pins });
+    saveFlashPrefs({ pins: example.pins ?? {} });
     const store = sandboxStore('boardFullAdder');
     panel = mountBoardMount(root, store, {
       vector: () => ({}),
