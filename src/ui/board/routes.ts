@@ -128,11 +128,41 @@ function spans(lo: number, hi: number, rLo: number, rHi: number): boolean {
  * 而不是硬穿一个门的原因。
  *
  * 先按距中点的远近排序再截断：这样玩家会画的形状能活过截断，古怪形状则不会。
+ * 实现上维护一个最多 `MAX_LANES` 项的有序表，逐项线性插入并去重；比较键与
+ * 原来的 `(距中点, 数值)` 完全一致，省掉大数组的 Set 与全量排序。
  */
-function lanes(values: readonly number[], centre: number): number[] {
-  const unique = [...new Set(values.map((v) => snap(v)))];
-  unique.sort((a, b) => Math.abs(a - centre) - Math.abs(b - centre) || a - b);
-  return unique.slice(0, MAX_LANES);
+class LaneTop {
+  readonly values: number[] = [];
+
+  constructor(private readonly centre: number) {}
+
+  add(raw: number): void {
+    const values = this.values;
+    const value = snap(raw);
+    const centre = this.centre;
+    const distance = Math.abs(value - centre);
+    if (values.length === MAX_LANES) {
+      const last = values[MAX_LANES - 1]!;
+      const lastDistance = Math.abs(last - centre);
+      if (distance > lastDistance || (distance === lastDistance && value >= last)) return;
+    }
+    let position = values.length;
+    for (let index = 0; index < values.length; index += 1) {
+      const current = values[index]!;
+      if (current === value) return;
+      const currentDistance = Math.abs(current - centre);
+      if (distance < currentDistance || (distance === currentDistance && value < current)) {
+        position = index;
+        break;
+      }
+    }
+    if (position >= MAX_LANES) return;
+    if (values.length < MAX_LANES) values.push(value);
+    for (let index = values.length - 1; index > position; index -= 1) {
+      values[index] = values[index - 1]!;
+    }
+    values[position] = value;
+  }
 }
 
 /**
@@ -159,54 +189,61 @@ function lanes(values: readonly number[], centre: number): number[] {
  * @param parts 附近元件的矩形，用于在走廊里开出绕行车道
  * @returns 候选折线列表，每条都从 `from` 到 `to`
  */
-export function candidateRoutes(from: Point, to: Point, parts: readonly Rect[]): Point[][] {
+interface LaneSets {
+  readonly start: Point;
+  readonly end: Point;
+  readonly xs: readonly number[];
+  readonly ys: readonly number[];
+}
+
+function laneSets(from: Point, to: Point, parts: readonly Rect[]): LaneSets {
   const start = { x: from.x + WIRE_STUB, y: from.y };
   const end = { x: to.x - WIRE_STUB, y: to.y };
   const midX = (start.x + end.x) / 2;
   const midY = (start.y + end.y) / 2;
   const lane = ROUTE_COST.lane;
-  // 每条缝隙两条轨道，相距一个 WIRE_CLEARANCE：
-  // 近轨道上已有别的网络时，候选可以换到远轨道，仍是两条分开的线而非一根更粗的线
-  // （`near` 按网络计数而不是按导线计数，所以空间上的分离靠这两条轨道提供）。
   const track = lane + WIRE_CLEARANCE;
+  const xTop = new LaneTop(midX);
+  xTop.add(start.x);
+  xTop.add(start.x + WIRE_CLEARANCE);
+  xTop.add(end.x);
+  xTop.add(end.x - WIRE_CLEARANCE);
+  xTop.add(midX);
+  xTop.add((start.x * 3 + end.x) / 4);
+  xTop.add((start.x + end.x * 3) / 4);
+  xTop.add(Math.max(start.x, end.x) + WIRE_STUB);
+  xTop.add(Math.min(start.x, end.x) - WIRE_STUB);
+  for (const r of parts) {
+    if (!spans(start.y, end.y, r.y, r.y + r.h)) continue;
+    xTop.add(r.x - lane);
+    xTop.add(r.x + r.w + lane);
+    xTop.add(r.x - track);
+    xTop.add(r.x + r.w + track);
+  }
+  const yTop = new LaneTop(midY);
+  yTop.add(start.y);
+  yTop.add(start.y + WIRE_CLEARANCE);
+  yTop.add(start.y - WIRE_CLEARANCE);
+  yTop.add(end.y);
+  yTop.add(end.y + WIRE_CLEARANCE);
+  yTop.add(end.y - WIRE_CLEARANCE);
+  yTop.add(midY);
+  yTop.add((start.y * 3 + end.y) / 4);
+  yTop.add((start.y + end.y * 3) / 4);
+  yTop.add(Math.max(start.y, end.y) + WIRE_STUB);
+  yTop.add(Math.min(start.y, end.y) - WIRE_STUB);
+  for (const r of parts) {
+    if (!spans(start.x, end.x, r.x, r.x + r.w)) continue;
+    yTop.add(r.y - lane);
+    yTop.add(r.y + r.h + lane);
+    yTop.add(r.y - track);
+    yTop.add(r.y + r.h + track);
+  }
+  return { start, end, xs: xTop.values, ys: yTop.values };
+}
 
-  const xs = lanes(
-    [
-      start.x,
-      start.x + WIRE_CLEARANCE,
-      end.x,
-      end.x - WIRE_CLEARANCE,
-      midX,
-      (start.x * 3 + end.x) / 4,
-      (start.x + end.x * 3) / 4,
-      Math.max(start.x, end.x) + WIRE_STUB,
-      Math.min(start.x, end.x) - WIRE_STUB,
-      ...parts
-        .filter((r) => spans(start.y, end.y, r.y, r.y + r.h))
-        .flatMap((r) => [r.x - lane, r.x + r.w + lane, r.x - track, r.x + r.w + track]),
-    ],
-    midX,
-  );
-  const ys = lanes(
-    [
-      start.y,
-      start.y + WIRE_CLEARANCE,
-      start.y - WIRE_CLEARANCE,
-      end.y,
-      end.y + WIRE_CLEARANCE,
-      end.y - WIRE_CLEARANCE,
-      midY,
-      (start.y * 3 + end.y) / 4,
-      (start.y + end.y * 3) / 4,
-      Math.max(start.y, end.y) + WIRE_STUB,
-      Math.min(start.y, end.y) - WIRE_STUB,
-      ...parts
-        .filter((r) => spans(start.x, end.x, r.x, r.x + r.w))
-        .flatMap((r) => [r.y - lane, r.y + r.h + lane, r.y - track, r.y + r.h + track]),
-    ],
-    midY,
-  );
-
+export function candidateRoutes(from: Point, to: Point, parts: readonly Rect[]): Point[][] {
+  const { start, end, xs, ys } = laneSets(from, to, parts);
   return [
     ...xs.map((x) => path(from, to, [start, { x, y: start.y }, { x, y: end.y }, end])),
     // 竖直族的两列也是“轨道”而不是固定线：两个网络的源在同一列引脚上时
@@ -234,27 +271,200 @@ export function candidateRoutes(from: Point, to: Point, parts: readonly Rect[]):
 }
 
 /**
- * 一段轴对齐线段有多少落在矩形内部。
- *
- * 先把矩形按 `ROUTE_COST.body` 向外膨胀。导线确实必须碰到它所连接元件的本体——
- * 最后十六像素就是从引导段走到本体边缘上的引脚——为这段收费会让所有候选付同样的钱。
- * 收费要收的是“沿着边缘走”或“带着重叠的光晕硬挤过去”。
+ * 元件本体的空间索引：按固定网格分桶，只让每段候选走线查询自己包围盒
+ * （外扩 `ROUTE_COST.body`）附近的元件。长导线横跨整块画板时，旧的
+ * “附近元件全表扫描”会把上千个元件逐个喂给每个候选的每一段，这正是
+ * 大电路布线慢的主因；索引后每个查询只触碰真正可能相交的那几个桶。
  */
-function insideRect(a: Point, b: Point, r: Rect): number {
-  const inflate = ROUTE_COST.body;
-  const x0 = r.x - inflate;
-  const x1 = r.x + r.w + inflate;
-  const y0 = r.y - inflate;
-  const y1 = r.y + r.h + inflate;
-  if (a.y === b.y) {
-    if (a.y <= y0 || a.y >= y1) return 0;
-    return Math.max(0, Math.min(Math.max(a.x, b.x), x1) - Math.max(Math.min(a.x, b.x), x0));
+const PART_CELL = 128;
+
+export class PartIndex {
+  private readonly minCX: number;
+  private readonly minCY: number;
+  private readonly cols: number;
+  private readonly rows: number;
+  private readonly denseCells: Array<number[] | undefined> | null;
+  private readonly sparseCells: Map<string, number[]> | null;
+  private readonly seen: Uint32Array;
+  private readonly parts: readonly Rect[];
+  private readonly left: Float64Array;
+  private readonly right: Float64Array;
+  private readonly top: Float64Array;
+  private readonly bottom: Float64Array;
+  private stamp = 0;
+
+  constructor(parts: readonly Rect[]) {
+    this.seen = new Uint32Array(parts.length);
+    this.parts = parts;
+    this.left = new Float64Array(parts.length);
+    this.right = new Float64Array(parts.length);
+    this.top = new Float64Array(parts.length);
+    this.bottom = new Float64Array(parts.length);
+    if (parts.length === 0) {
+      this.minCX = 0;
+      this.minCY = 0;
+      this.cols = 0;
+      this.rows = 0;
+      this.denseCells = [];
+      this.sparseCells = null;
+      return;
+    }
+    let minCX = Number.POSITIVE_INFINITY;
+    let maxCX = Number.NEGATIVE_INFINITY;
+    let minCY = Number.POSITIVE_INFINITY;
+    let maxCY = Number.NEGATIVE_INFINITY;
+    for (const rect of parts) {
+      const cx0 = Math.floor(rect.x / PART_CELL);
+      const cx1 = Math.floor((rect.x + rect.w) / PART_CELL);
+      const cy0 = Math.floor(rect.y / PART_CELL);
+      const cy1 = Math.floor((rect.y + rect.h) / PART_CELL);
+      if (cx0 < minCX) minCX = cx0;
+      if (cx1 > maxCX) maxCX = cx1;
+      if (cy0 < minCY) minCY = cy0;
+      if (cy1 > maxCY) maxCY = cy1;
+    }
+    this.minCX = minCX;
+    this.minCY = minCY;
+    this.cols = maxCX - minCX + 1;
+    this.rows = maxCY - minCY + 1;
+    const dense = this.cols * this.rows <= 1_000_000;
+    this.denseCells = dense ? new Array<number[] | undefined>(this.cols * this.rows) : null;
+    this.sparseCells = dense ? null : new Map<string, number[]>();
+    const inflate = ROUTE_COST.body;
+    parts.forEach((rect, id) => {
+      this.left[id] = rect.x - inflate;
+      this.right[id] = rect.x + rect.w + inflate;
+      this.top[id] = rect.y - inflate;
+      this.bottom[id] = rect.y + rect.h + inflate;
+      const cx0 = Math.floor(rect.x / PART_CELL);
+      const cx1 = Math.floor((rect.x + rect.w) / PART_CELL);
+      const cy0 = Math.floor(rect.y / PART_CELL);
+      const cy1 = Math.floor((rect.y + rect.h) / PART_CELL);
+      for (let cx = cx0; cx <= cx1; cx += 1) {
+        for (let cy = cy0; cy <= cy1; cy += 1) {
+          let bucket: number[] | undefined;
+          if (this.denseCells !== null) {
+            const cell = (cx - this.minCX) * this.rows + (cy - this.minCY);
+            bucket = this.denseCells[cell];
+            if (bucket === undefined) {
+              bucket = [];
+              this.denseCells[cell] = bucket;
+            }
+          } else {
+            const key = `${cx},${cy}`;
+            bucket = this.sparseCells!.get(key);
+            if (bucket === undefined) {
+              bucket = [];
+              this.sparseCells!.set(key, bucket);
+            }
+          }
+          bucket.push(id);
+        }
+      }
+    });
   }
-  if (a.x === b.x) {
-    if (a.x <= x0 || a.x >= x1) return 0;
-    return Math.max(0, Math.min(Math.max(a.y, b.y), y1) - Math.max(Math.min(a.y, b.y), y0));
+
+  private bucketAt(cx: number, cy: number): number[] | undefined {
+    if (this.denseCells !== null) {
+      return this.denseCells[(cx - this.minCX) * this.rows + (cy - this.minCY)];
+    }
+    return this.sparseCells!.get(`${cx},${cy}`);
   }
-  return 0;
+
+  private nextStamp(): number {
+    this.stamp += 1;
+    if (this.stamp === 0xffffffff) {
+      this.seen.fill(0);
+      this.stamp = 1;
+    }
+    return this.stamp;
+  }
+
+  /** 一段轴对齐走线穿过元件本体（按 `insideRect` 的膨胀规则）的总长度。 */
+  segmentHits(a: Point, b: Point): number {
+    if (this.seen.length === 0) return 0;
+    const inflate = ROUTE_COST.body;
+    const x0 = Math.min(a.x, b.x) - inflate;
+    const x1 = Math.max(a.x, b.x) + inflate;
+    const y0 = Math.min(a.y, b.y) - inflate;
+    const y1 = Math.max(a.y, b.y) + inflate;
+    const cx0 = Math.max(this.minCX, Math.floor(x0 / PART_CELL));
+    const cx1 = Math.min(this.minCX + this.cols - 1, Math.floor(x1 / PART_CELL));
+    const cy0 = Math.max(this.minCY, Math.floor(y0 / PART_CELL));
+    const cy1 = Math.min(this.minCY + this.rows - 1, Math.floor(y1 / PART_CELL));
+    if (cx0 > cx1 || cy0 > cy1) return 0;
+    const stamp = this.nextStamp();
+    let hits = 0;
+    if (a.y === b.y) {
+      const y = a.y;
+      const segLo = Math.min(a.x, b.x);
+      const segHi = Math.max(a.x, b.x);
+      for (let cx = cx0; cx <= cx1; cx += 1) {
+        for (let cy = cy0; cy <= cy1; cy += 1) {
+          const bucket = this.bucketAt(cx, cy);
+          if (bucket === undefined) continue;
+          for (let index = 0; index < bucket.length; index += 1) {
+            const id = bucket[index]!;
+            if (this.seen[id] === stamp) continue;
+            this.seen[id] = stamp;
+            if (y <= this.top[id]! || y >= this.bottom[id]!) continue;
+            const lo = segLo > this.left[id]! ? segLo : this.left[id]!;
+            const hi = segHi < this.right[id]! ? segHi : this.right[id]!;
+            if (hi > lo) hits += hi - lo;
+          }
+        }
+      }
+    } else if (a.x === b.x) {
+      const x = a.x;
+      const segLo = Math.min(a.y, b.y);
+      const segHi = Math.max(a.y, b.y);
+      for (let cx = cx0; cx <= cx1; cx += 1) {
+        for (let cy = cy0; cy <= cy1; cy += 1) {
+          const bucket = this.bucketAt(cx, cy);
+          if (bucket === undefined) continue;
+          for (let index = 0; index < bucket.length; index += 1) {
+            const id = bucket[index]!;
+            if (this.seen[id] === stamp) continue;
+            this.seen[id] = stamp;
+            if (x <= this.left[id]! || x >= this.right[id]!) continue;
+            const lo = segLo > this.top[id]! ? segLo : this.top[id]!;
+            const hi = segHi < this.bottom[id]! ? segHi : this.bottom[id]!;
+            if (hi > lo) hits += hi - lo;
+          }
+        }
+      }
+    }
+    return hits;
+  }
+
+  /** 返回与包围盒 `[x0,x1]×[y0,y1]` 相交的全部元件（含边界，不重复）。 */
+  query(x0: number, x1: number, y0: number, y1: number): Rect[] {
+    if (this.seen.length === 0) return [];
+    const cx0 = Math.max(this.minCX, Math.floor(x0 / PART_CELL));
+    const cx1 = Math.min(this.minCX + this.cols - 1, Math.floor(x1 / PART_CELL));
+    const cy0 = Math.max(this.minCY, Math.floor(y0 / PART_CELL));
+    const cy1 = Math.min(this.minCY + this.rows - 1, Math.floor(y1 / PART_CELL));
+    if (cx0 > cx1 || cy0 > cy1) return [];
+    const stamp = this.nextStamp();
+    const ids: number[] = [];
+    for (let cx = cx0; cx <= cx1; cx += 1) {
+      for (let cy = cy0; cy <= cy1; cy += 1) {
+        const bucket = this.bucketAt(cx, cy);
+        if (bucket === undefined) continue;
+        for (let index = 0; index < bucket.length; index += 1) {
+          const id = bucket[index]!;
+          if (this.seen[id] === stamp) continue;
+          this.seen[id] = stamp;
+          const r = this.parts[id]!;
+          if (r.x > x1 || r.x + r.w < x0 || r.y > y1 || r.y + r.h < y0) continue;
+          ids.push(id);
+        }
+      }
+    }
+    const found: Rect[] = new Array<Rect>(ids.length);
+    for (let index = 0; index < ids.length; index += 1) found[index] = this.parts[ids[index]!]!;
+    return found;
+  }
 }
 
 /** 一段已经放好的走线：后续候选要对它评分。 */
@@ -263,7 +473,16 @@ interface Placed {
   readonly lo: number;
   readonly hi: number;
   readonly horizontal: boolean;
-  /** 这段走线承载的输出引脚，让扇出的导线可以共用一条干线。 */
+  /** 这段走线承载的网络 id（数字加速；也接受字符串名以保留旧调用方式）。 */
+  readonly net: number | string;
+}
+
+/** `near` 的返回项：保留旧的字符串网络名接口。 */
+export interface NearRun {
+  readonly coord: number;
+  readonly lo: number;
+  readonly hi: number;
+  readonly horizontal: boolean;
   readonly net: string;
 }
 
@@ -271,7 +490,7 @@ interface Placed {
  * 按所占车道建立索引的已放走线，让评分保持局部。
  *
  * 一段候选线只可能和“垂直坐标相差 `WIRE_CLEARANCE` 以内”的平行走线冲突，
- * 所以按该坐标分桶——每个网格一步一个桶，左右各看三个——就把全画板扫描变成几次查表。
+ * 所以按该坐标分桶——每个网格一步一个桶，左右各看两个——就把全画板扫描变成几次查表。
  * 必须局部：后期画板上有数千段走线，而这里每编辑一次、每根导线都要跑一遍。
  *
  * 每个桶里每个网络只有一条记录，加入时合并——不是每根导线一条。
@@ -279,79 +498,225 @@ interface Placed {
  * 若逐根存储，后面每个候选都要扫完整条干线，把一条车道计价成数百条线的深度，
  * 那正是这个合并要修的缺陷。加入时就合并也让索引保持小，这是评分能负担更多候选车道的原因。
  */
+interface LaneBounds {
+  readonly minX: number;
+  readonly maxX: number;
+  readonly minY: number;
+  readonly maxY: number;
+}
+
+const LANE_MARGIN = 512;
+
 export class LaneIndex {
-  private readonly buckets = new Map<string, Map<string, Run>>();
+  /** 每条桶是扁平数字数组 [net, coord, lo, hi, ...]，避免热路径对象属性读取。 */
+  private readonly horizontalBuckets = new Map<number, number[]>();
+  private readonly verticalBuckets = new Map<number, number[]>();
+  private readonly horizontalDense: Array<number[] | undefined> | null;
+  private readonly verticalDense: Array<number[] | undefined> | null;
+  private readonly minHBucket: number;
+  private readonly minVBucket: number;
+  private readonly netIds = new Map<string, number>();
+  private readonly netNames: string[] = [];
+  private readonly seen: number[] = [];
+  private readonly runLo: number[] = [];
+  private readonly runHi: number[] = [];
+  private readonly touched: number[] = [];
+  private stamp = 0;
+
+  constructor(bounds?: LaneBounds) {
+    if (bounds !== undefined) {
+      const hLo = Math.round((bounds.minY - LANE_MARGIN) / GRID);
+      const hHi = Math.round((bounds.maxY + LANE_MARGIN) / GRID);
+      const vLo = Math.round((bounds.minX - LANE_MARGIN) / GRID);
+      const vHi = Math.round((bounds.maxX + LANE_MARGIN) / GRID);
+      this.minHBucket = hLo;
+      this.minVBucket = vLo;
+      this.horizontalDense = hHi - hLo <= 100_000 ? new Array<number[] | undefined>(hHi - hLo + 1) : null;
+      this.verticalDense = vHi - vLo <= 100_000 ? new Array<number[] | undefined>(vHi - vLo + 1) : null;
+    } else {
+      this.minHBucket = 0;
+      this.minVBucket = 0;
+      this.horizontalDense = null;
+      this.verticalDense = null;
+    }
+  }
+
+  private lookupBucket(horizontal: boolean, bucket: number): number[] | undefined {
+    if (horizontal) {
+      if (this.horizontalDense !== null) {
+        const index = bucket - this.minHBucket;
+        if (index >= 0 && index < this.horizontalDense.length) return this.horizontalDense[index];
+      }
+      return this.horizontalBuckets.get(bucket);
+    }
+    if (this.verticalDense !== null) {
+      const index = bucket - this.minVBucket;
+      if (index >= 0 && index < this.verticalDense.length) return this.verticalDense[index];
+    }
+    return this.verticalBuckets.get(bucket);
+  }
+
+  private ensureBucket(horizontal: boolean, bucket: number): number[] {
+    if (horizontal) {
+      if (this.horizontalDense !== null) {
+        const index = bucket - this.minHBucket;
+        if (index >= 0 && index < this.horizontalDense.length) {
+          let runs = this.horizontalDense[index];
+          if (runs === undefined) {
+            runs = [];
+            this.horizontalDense[index] = runs;
+          }
+          return runs;
+        }
+      }
+      let runs = this.horizontalBuckets.get(bucket);
+      if (runs === undefined) {
+        runs = [];
+        this.horizontalBuckets.set(bucket, runs);
+      }
+      return runs;
+    }
+    if (this.verticalDense !== null) {
+      const index = bucket - this.minVBucket;
+      if (index >= 0 && index < this.verticalDense.length) {
+        let runs = this.verticalDense[index];
+        if (runs === undefined) {
+          runs = [];
+          this.verticalDense[index] = runs;
+        }
+        return runs;
+      }
+    }
+    let runs = this.verticalBuckets.get(bucket);
+    if (runs === undefined) {
+      runs = [];
+      this.verticalBuckets.set(bucket, runs);
+    }
+    return runs;
+  }
+
+  /** 给字符串网络名分配一个稳定的数字 id，布线热路径只传数字。 */
+  netId(net: string): number {
+    let id = this.netIds.get(net);
+    if (id === undefined) {
+      id = this.netNames.length;
+      this.netIds.set(net, id);
+      this.netNames.push(net);
+      this.seen.push(0);
+      this.runLo.push(0);
+      this.runHi.push(0);
+    }
+    return id;
+  }
 
   add(segments: readonly Placed[]): void {
     for (const segment of segments) {
-      const key = bucketKey(segment.horizontal, bucketOf(segment.coord));
-      let byNet = this.buckets.get(key);
-      if (byNet === undefined) {
-        byNet = new Map();
-        this.buckets.set(key, byNet);
+      const bucket = Math.round(segment.coord / GRID);
+      const runs = this.ensureBucket(segment.horizontal, bucket);
+      const net = typeof segment.net === 'string' ? this.netId(segment.net) : segment.net;
+      let merged = false;
+      for (let index = 0; index < runs.length; index += 4) {
+        if (runs[index] === net) {
+          if (segment.lo < runs[index + 2]!) runs[index + 2] = segment.lo;
+          if (segment.hi > runs[index + 3]!) runs[index + 3] = segment.hi;
+          merged = true;
+          break;
+        }
       }
-      const merged = byNet.get(segment.net);
-      if (merged === undefined) {
-        byNet.set(segment.net, { coord: segment.coord, lo: segment.lo, hi: segment.hi });
-      } else {
-        merged.lo = Math.min(merged.lo, segment.lo);
-        merged.hi = Math.max(merged.hi, segment.hi);
-      }
+      if (!merged) runs.push(net, segment.coord, segment.lo, segment.hi);
     }
   }
 
   /**
-   * 同一车道上、近到足以与这段走线合并的平行走线。
-   *
-   * 每个网络每个区间只读一次：`costOf` 问的是“这段走线旁边会挨着几条不同的线”，
-   * 也就是玩家实际看到的条数。
+   * 与这段走线平行且间距小于 clearance 的其他网络共享了多少像素长度。
+   * 每个网络跨桶合并成一个区间；与旧 `near` 的评分结果一致，但热路径
+   * 不创建任何对象、数组或字符串。
    */
-  near(horizontal: boolean, coord: number, lo: number, hi: number): Placed[] {
-    const bucket = bucketOf(coord);
-    let byNet: Map<string, Run> | null = null;
-    for (let offset = -3; offset <= 3; offset += 1) {
-      const runs = this.buckets.get(bucketKey(horizontal, bucket + offset));
+  parallelCost(
+    horizontal: boolean,
+    coord: number,
+    lo: number,
+    hi: number,
+    net: number,
+  ): number {
+    const queryNet = net;
+    const bucket = Math.round(coord / GRID);
+    const stamp = ++this.stamp;
+    let touchedCount = 0;
+    for (let offset = -2; offset <= 2; offset += 1) {
+      const runs = this.lookupBucket(horizontal, bucket + offset);
       if (runs === undefined) continue;
-      for (const [net, run] of runs) {
-        if (Math.abs(run.coord - coord) >= WIRE_CLEARANCE) continue;
-        if (Math.min(hi, run.hi) - Math.max(lo, run.lo) <= 0) continue;
-        if (byNet === null) byNet = new Map();
-        const merged = byNet.get(net);
-        if (merged === undefined) byNet.set(net, { ...run });
-        else {
-          merged.lo = Math.min(merged.lo, run.lo);
-          merged.hi = Math.max(merged.hi, run.hi);
+      for (let index = 0; index < runs.length; index += 4) {
+        const runNet = runs[index]!;
+        if (runNet === queryNet) continue;
+        const runCoord = runs[index + 1]!;
+        if (Math.abs(runCoord - coord) >= WIRE_CLEARANCE) continue;
+        const runLo = runs[index + 2]!;
+        const runHi = runs[index + 3]!;
+        if (Math.min(hi, runHi) - Math.max(lo, runLo) <= 0) continue;
+        if (this.seen[runNet] !== stamp) {
+          this.seen[runNet] = stamp;
+          this.runLo[runNet] = runLo;
+          this.runHi[runNet] = runHi;
+          this.touched[touchedCount] = runNet;
+          touchedCount += 1;
+        } else {
+          if (runLo < this.runLo[runNet]!) this.runLo[runNet] = runLo;
+          if (runHi > this.runHi[runNet]!) this.runHi[runNet] = runHi;
         }
       }
     }
-    if (byNet === null) return [];
-    const found: Placed[] = [];
-    for (const [net, run] of byNet) {
-      found.push({ horizontal, coord: run.coord, lo: run.lo, hi: run.hi, net });
+    let overlap = 0;
+    for (let index = 0; index < touchedCount; index += 1) {
+      const netId = this.touched[index]!;
+      const length = Math.min(hi, this.runHi[netId]!) - Math.max(lo, this.runLo[netId]!);
+      if (length > 0) overlap += length;
     }
-    return found;
+    return overlap;
+  }
+
+  /**
+   * 同一车道上、近到足以与这段走线合并的平行走线（对象形式，保留给测试）。
+   * 布线热路径改用 `parallelCost`。
+   */
+  near(horizontal: boolean, coord: number, lo: number, hi: number): NearRun[] {
+    const bucket = Math.round(coord / GRID);
+    const found = new Map<number, { coord: number; lo: number; hi: number }>();
+    for (let offset = -2; offset <= 2; offset += 1) {
+      const runs = this.lookupBucket(horizontal, bucket + offset);
+      if (runs === undefined) continue;
+      for (let index = 0; index < runs.length; index += 4) {
+        const net = runs[index]!;
+        const runCoord = runs[index + 1]!;
+        if (Math.abs(runCoord - coord) >= WIRE_CLEARANCE) continue;
+        const runLo = runs[index + 2]!;
+        const runHi = runs[index + 3]!;
+        if (Math.min(hi, runHi) - Math.max(lo, runLo) <= 0) continue;
+        const merged = found.get(net);
+        if (merged === undefined) found.set(net, { coord: runCoord, lo: runLo, hi: runHi });
+        else {
+          merged.lo = Math.min(merged.lo, runLo);
+          merged.hi = Math.max(merged.hi, runHi);
+        }
+      }
+    }
+    const out: NearRun[] = [];
+    for (const [netId, run] of found) {
+      out.push({
+        horizontal,
+        coord: run.coord,
+        lo: run.lo,
+        hi: run.hi,
+        net: this.netNames[netId] ?? String(netId),
+
+      });
+    }
+    return out;
   }
 }
 
-/** 一个网络在某个桶里合并后的一段走线区间。 */
-interface Run {
-  coord: number;
-  lo: number;
-  hi: number;
-}
-
-/** 把垂直坐标换算成桶编号（每 8 个世界像素一个桶）。 */
-function bucketOf(coord: number): number {
-  return Math.round(coord / GRID);
-}
-
-/** 桶键：`h`/`v` 区分水平与竖直走线，后接桶编号。 */
-function bucketKey(horizontal: boolean, bucket: number): string {
-  return `${horizontal ? 'h' : 'v'}${bucket}`;
-}
-
 /** 把一条折线拆成可参与评分的水平/竖直线段，并标注它属于哪个网络。 */
-function segmentsOf(points: readonly Point[], net: string): Placed[] {
+function segmentsOf(points: readonly Point[], net: number): Placed[] {
   const out: Placed[] = [];
   for (let i = 1; i < points.length; i += 1) {
     const a = points[i - 1]!;
@@ -369,58 +734,168 @@ function segmentsOf(points: readonly Point[], net: string): Placed[] {
   return out;
 }
 
-/** 真正的拐角数：数方向变化，而不是数顶点（共线的点不算转弯）。 */
-function cornersOf(points: readonly Point[]): number {
-  let corners = 0;
-  for (let i = 1; i < points.length - 1; i += 1) {
-    const a = points[i - 1]!;
-    const b = points[i]!;
-    const c = points[i + 1]!;
-    const abHorizontal = a.y === b.y;
-    const bcHorizontal = b.y === c.y;
-    if (abHorizontal !== bcHorizontal) corners += 1;
-  }
-  return corners;
-}
-
-/** 一条候选的代价：长度、拐角，以及它撞上的一切。 */
-function costOf(
-  points: readonly Point[],
-  parts: readonly Rect[],
+/** 一段裸线段的额外代价：穿元件 + 并行冲突（不含长度与拐角）。 */
+function segmentOverhead(
+  a: Point,
+  b: Point,
+  partIndex: PartIndex,
   lanes: LaneIndex,
-  net: string,
+  net: number,
 ): number {
-  let cost = ROUTE_COST.bend * cornersOf(points);
-  for (let i = 1; i < points.length; i += 1) {
-    const a = points[i - 1]!;
-    const b = points[i]!;
-    const horizontal = a.y === b.y;
-    const lo = Math.min(horizontal ? a.x : a.y, horizontal ? b.x : b.y);
-    const hi = Math.max(horizontal ? a.x : a.y, horizontal ? b.x : b.y);
-    const coord = horizontal ? a.y : a.x;
-    cost += hi - lo;
-
-    // 先做便宜的排除：一段线只可能碰到它自己包围盒够得着的东西。
-    const x0 = Math.min(a.x, b.x);
-    const x1 = Math.max(a.x, b.x);
-    const y0 = Math.min(a.y, b.y);
-    const y1 = Math.max(a.y, b.y);
-    for (const r of parts) {
-      if (r.x > x1 || r.x + r.w < x0 || r.y > y1 || r.y + r.h < y0) continue;
-      cost += ROUTE_COST.part * insideRect(a, b, r);
-    }
-
-    for (const p of lanes.near(horizontal, coord, lo, hi)) {
-      // 一个信号一根线。扇出导线挨着同网络的走线，画的就是它本来就有的信号——
-      // 一条线，画法正确——所以代价为零。那个距离上的其他任何网络，才是“两根粗线”缺陷。
-      if (p.net === net) continue;
-      cost += ROUTE_COST.parallel * (Math.min(hi, p.hi) - Math.max(lo, p.lo));
-    }
-  }
+  const horizontal = a.y === b.y;
+  const lo = Math.min(horizontal ? a.x : a.y, horizontal ? b.x : b.y);
+  const hi = Math.max(horizontal ? a.x : a.y, horizontal ? b.x : b.y);
+  const coord = horizontal ? a.y : a.x;
+  let cost = ROUTE_COST.part * partIndex.segmentHits(a, b);
+  // 一个信号一根线。同网络的走线画在一起是正确的，不计价；其他网络按共享长度计价。
+  cost += ROUTE_COST.parallel * lanes.parallelCost(horizontal, coord, lo, hi, net);
   return cost;
 }
 
-/** 一根导线所有候选里最便宜的那条。 */
+function segmentCost(
+  a: Point,
+  b: Point,
+  partIndex: PartIndex,
+  lanes: LaneIndex,
+  net: number,
+): number {
+  const length =
+    a.y === b.y ? Math.abs(b.x - a.x) : a.x === b.x ? Math.abs(b.y - a.y) : Math.hypot(b.x - a.x, b.y - a.y);
+  return length + segmentOverhead(a, b, partIndex, lanes, net);
+}
+
+/** 仅算穿过元件的代价；用于在并行扫描之前提前终止候选。 */
+function segmentPartCost(a: Point, b: Point, partIndex: PartIndex): number {
+  return ROUTE_COST.part * partIndex.segmentHits(a, b);
+}
+
+/** 仅算并行冲突代价。 */
+function segmentParallelCost(a: Point, b: Point, lanes: LaneIndex, net: number): number {
+  const horizontal = a.y === b.y;
+  const lo = Math.min(horizontal ? a.x : a.y, horizontal ? b.x : b.y);
+  const hi = Math.max(horizontal ? a.x : a.y, horizontal ? b.x : b.y);
+  const coord = horizontal ? a.y : a.x;
+  return ROUTE_COST.parallel * lanes.parallelCost(horizontal, coord, lo, hi, net);
+}
+
+interface MutablePoint {
+  x: number;
+  y: number;
+}
+
+function pushPoint(buffer: MutablePoint[], length: number, x: number, y: number): number {
+  if (length > 0) {
+    const last = buffer[length - 1]!;
+    if (last.x === x && last.y === y) return length;
+  }
+  const point = buffer[length]!;
+  point.x = x;
+  point.y = y;
+  return length + 1;
+}
+
+/**
+ * 布线热路径：不构造全部候选折线数组；复用一块点缓冲，按候选取样的顺序
+ * 逐个打分。每条候选先用“拐角 + 长度”下界（不含元件/车道查询）筛掉，
+ * 剩余候选逐段累加额外代价，一旦达到当前最优就提前终止。
+ */
+function chooseRouteIndexed(
+  from: Point,
+  to: Point,
+  parts: readonly Rect[],
+  partIndex: PartIndex,
+  lanes: LaneIndex,
+  net: number,
+): Point[] {
+  const { start, end, xs, ys } = laneSets(from, to, parts);
+  const stubCost =
+    segmentCost(from, start, partIndex, lanes, net) +
+    segmentCost(end, to, partIndex, lanes, net);
+  const buffer: MutablePoint[] = [];
+  for (let index = 0; index < 8; index += 1) buffer.push({ x: 0, y: 0 });
+  let best: Point[] | null = null;
+  let bestCost = Number.POSITIVE_INFINITY;
+
+  const consider = (length: number): void => {
+    let corners = 0;
+    for (let index = 1; index < length - 1; index += 1) {
+      const a = buffer[index - 1]!;
+      const b = buffer[index]!;
+      const c = buffer[index + 1]!;
+      if ((a.y === b.y) !== (b.y === c.y)) corners += 1;
+    }
+    let interiorLength = 0;
+    for (let index = 2; index < length - 1; index += 1) {
+      const a = buffer[index - 1]!;
+      const b = buffer[index]!;
+      interiorLength += Math.abs(b.x - a.x) + Math.abs(b.y - a.y);
+    }
+    let cost = stubCost + ROUTE_COST.bend * corners + interiorLength;
+    if (cost >= bestCost) return;
+    for (let index = 2; index < length - 1; index += 1) {
+      const a = buffer[index - 1]!;
+      const b = buffer[index]!;
+      cost += segmentPartCost(a, b, partIndex);
+      if (cost >= bestCost) return;
+      cost += segmentParallelCost(a, b, lanes, net);
+      if (cost >= bestCost) return;
+    }
+    const copy: Point[] = new Array<Point>(length);
+    for (let index = 0; index < length; index += 1) {
+      const point = buffer[index]!;
+      copy[index] = { x: point.x, y: point.y };
+    }
+    best = copy;
+    bestCost = cost;
+  };
+
+  for (const x of xs) {
+    let length = 0;
+    length = pushPoint(buffer, length, from.x, from.y);
+    length = pushPoint(buffer, length, start.x, start.y);
+    length = pushPoint(buffer, length, x, start.y);
+    length = pushPoint(buffer, length, x, end.y);
+    length = pushPoint(buffer, length, end.x, end.y);
+    length = pushPoint(buffer, length, to.x, to.y);
+    consider(length);
+  }
+  const startShifted = start.x + WIRE_CLEARANCE;
+  const endShifted = end.x - WIRE_CLEARANCE;
+  for (const y of ys) {
+    let length = 0;
+    length = pushPoint(buffer, length, from.x, from.y);
+    length = pushPoint(buffer, length, start.x, start.y);
+    length = pushPoint(buffer, length, start.x, y);
+    length = pushPoint(buffer, length, end.x, y);
+    length = pushPoint(buffer, length, end.x, end.y);
+    length = pushPoint(buffer, length, to.x, to.y);
+    consider(length);
+
+    length = 0;
+    length = pushPoint(buffer, length, from.x, from.y);
+    length = pushPoint(buffer, length, start.x, start.y);
+    length = pushPoint(buffer, length, startShifted, start.y);
+    length = pushPoint(buffer, length, startShifted, y);
+    length = pushPoint(buffer, length, end.x, y);
+    length = pushPoint(buffer, length, end.x, end.y);
+    length = pushPoint(buffer, length, to.x, to.y);
+    consider(length);
+
+    length = 0;
+    length = pushPoint(buffer, length, from.x, from.y);
+    length = pushPoint(buffer, length, start.x, start.y);
+    length = pushPoint(buffer, length, start.x, y);
+    length = pushPoint(buffer, length, endShifted, y);
+    length = pushPoint(buffer, length, endShifted, end.y);
+    length = pushPoint(buffer, length, end.x, end.y);
+    length = pushPoint(buffer, length, to.x, to.y);
+    consider(length);
+  }
+  // `laneSets` 至少给出引导段坐标，所以候选必然存在；兜底只为类型完整。
+  return best ?? [from, to];
+}
+
+/** 一根导线所有候选里最便宜的那条（外部单次调用时现场建索引）。 */
 export function chooseRoute(
   from: Point,
   to: Point,
@@ -428,17 +903,7 @@ export function chooseRoute(
   lanes: LaneIndex,
   net: string,
 ): Point[] {
-  let best: Point[] | null = null;
-  let bestCost = Number.POSITIVE_INFINITY;
-  for (const points of candidateRoutes(from, to, parts)) {
-    const cost = costOf(points, parts, lanes, net);
-    if (cost >= bestCost) continue;
-    best = points;
-    bestCost = cost;
-  }
-  // `candidateRoutes` 至少会给出两个引导段坐标，所以候选必然存在；
-  // 末尾的兜底是为了类型完整，不是为了应付这种情况。
-  return best ?? [from, to];
+  return chooseRouteIndexed(from, to, parts, new PartIndex(parts), lanes, lanes.netId(net));
 }
 
 /** 每根导线的折线，按导线 id 索引。 */
@@ -469,8 +934,21 @@ export function forgetRoutes(): void {
 /** 真正计算布线方案：按玩家创建顺序逐根规划，并把已放好的走线加入车道索引。 */
 function compute(graph: Graph, registry: Registry): RoutePlan {
   const all = partRects(graph, registry);
+  const partIndex = new PartIndex(all);
   const byId = new Map(graph.instances.map((i) => [i.id, i]));
-  const lanes = new LaneIndex();
+  let minX = Number.POSITIVE_INFINITY;
+  let maxX = Number.NEGATIVE_INFINITY;
+  let minY = Number.POSITIVE_INFINITY;
+  let maxY = Number.NEGATIVE_INFINITY;
+  for (const rect of all) {
+    if (rect.x < minX) minX = rect.x;
+    if (rect.x + rect.w > maxX) maxX = rect.x + rect.w;
+    if (rect.y < minY) minY = rect.y;
+    if (rect.y + rect.h > maxY) maxY = rect.y + rect.h;
+  }
+  const lanes = new LaneIndex(
+    all.length === 0 ? undefined : { minX, maxX, minY, maxY },
+  );
   const plan = new Map<string, readonly Point[]>();
 
   for (const wire of graph.wires) {
@@ -485,16 +963,15 @@ function compute(graph: Graph, registry: Registry): RoutePlan {
 
     const a = pinPosition(from, fromDef, wire.from.port, false);
     const b = pinPosition(to, toDef, wire.to.port, true);
-    const nearby = all.filter(
-      (r) =>
-        r.x - NEARBY <= Math.max(a.x, b.x) &&
-        r.x + r.w + NEARBY >= Math.min(a.x, b.x) &&
-        r.y - NEARBY <= Math.max(a.y, b.y) &&
-        r.y + r.h + NEARBY >= Math.min(a.y, b.y),
-    );
-    const points = chooseRoute(a, b, nearby, lanes, netOf(wire));
+    const minX = Math.min(a.x, b.x);
+    const maxX = Math.max(a.x, b.x);
+    const minY = Math.min(a.y, b.y);
+    const maxY = Math.max(a.y, b.y);
+    const nearby = partIndex.query(minX - NEARBY, maxX + NEARBY, minY - NEARBY, maxY + NEARBY);
+    const net = lanes.netId(netOf(wire));
+    const points = chooseRouteIndexed(a, b, nearby, partIndex, lanes, net);
     plan.set(wire.id, points);
-    lanes.add(segmentsOf(points, netOf(wire)));
+    lanes.add(segmentsOf(points, net));
   }
   return plan;
 }
